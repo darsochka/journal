@@ -12,7 +12,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 
 // ------------------------------------------------------------------ мои записи: анализ, сетапы, правила (+ фото)
 // Хранятся в IndexedDB этого браузера. Резервная копия — файл JSON (кнопки внизу страницы).
-const DB = { data: { notes: [], setups: [], rules: null, tags: {} }, ok: false, h: null }; // tags: id сделки → id сетапа
+const DB = { data: { notes: [], setups: [], rules: null, tags: {}, psych: "", thoughts: [] }, ok: false, h: null }; // tags: id сделки → id сетапа
 const setupOf = t => { const id = DB.data.tags[t.id]; return id && DB.data.setups.some(s => s.id === id) ? id : ""; };
 const setupSelect = t => { const cur = setupOf(t);
   return `<select class="stag ${cur ? "on" : ""}" data-tag="${t.id}" aria-label="Сетап сделки"><option value="">— сетап</option>${DB.data.setups.map(s => `<option value="${s.id}" ${s.id === cur ? "selected" : ""}>${esc(s.name)}</option>`).join("")}<option value="__new">+ новый сетап…</option></select>`; };
@@ -235,7 +235,7 @@ function render() {
   document.querySelectorAll("#src-filter button").forEach(b => b.classList.toggle("on", b.dataset.v === SRC));
   const v = $("#view");
   if (!TABS[TAB]) TAB = "stats"; // убранные вкладки (Анализ, Риск-менеджмент) → Статистика
-  if (!ALL.length && !["setups", "rules"].includes(TAB)) {
+  if (!ALL.length && !["setups", "psych"].includes(TAB)) {
     v.innerHTML = `<div class="card empty">${META.start_from ? `Журнал ведётся с ${fDay(META.start_from)}. Сделок с этой даты пока нет — они появятся сами (обновление каждый час).`
       : `Сделок пока нет. Запусти <b>journal\\sync.bat</b>, чтобы загрузить их с Bybit.`}</div>`; return; }
   v.innerHTML = (TABS[TAB] || TABS.stats)();
@@ -511,53 +511,48 @@ TABS.setups = () => {
 };
 TABS.setups_after = () => { $("#add-setup").onclick = () => startEdit("setups"); bindForm("setups"); itemActions("setups"); };
 
-// ---- Правила и чек-лист
-const myRules = () => DB.data.rules || { daily_loss_pct: 0, max_trades_day: 0, pause_after_losses: 0, pause_minutes: 0, rules: [], checklist: [] };
-let RED = false;
-function rulesEditor(R) {
-  const n = (k, l) => `<label>${l}<input type="number" min="0" step="any" data-r="${k}" value="${esc(R[k] ?? "")}"></label>`;
-  return `<div class="card editor"><h3>Правила и чек-лист</h3><div class="form">
-    <label>Правила — каждое с новой строки<textarea id="r-rules" rows="12">${esc(R.rules.join("\n"))}</textarea></label>
-    <label>Чек-лист перед входом — каждый пункт с новой строки<textarea id="r-check" rows="7">${esc(R.checklist.join("\n"))}</textarea></label>
-    <div class="calc">${n("daily_loss_pct", "Дневной лимит убытка, %")}${n("max_trades_day", "Макс. сделок в день (0 — без лимита)")}
-    ${n("pause_after_losses", "Пауза после минусов подряд (0 — нет)")}${n("pause_minutes", "Пауза, минут")}</div></div>
-    <div class="bar" style="margin-top:12px"><button class="btn pri" id="r-save">Сохранить</button><button class="btn" id="r-cancel">Отмена</button>
-</div></div>`;
-}
-TABS.rules = () => {
-  const RULES = myRules();
-  const today = dayKey(Date.now()), ts = ALL.filter(t => dayKey(t.close) === today && (SRC === "all" || t.src === SRC));
-  const pnl = ts.reduce((a, t) => a + t.pnl, 0), bal0 = ts.length ? ts[0].balBefore : META.balance;
-  const lim = (RULES.daily_loss_pct || 0) / 100 * (bal0 || 0), used = lim ? Math.max(0, -pnl) / lim : 0;
-  let streak = 0; for (let i = ts.length - 1; i >= 0 && ts[i].pnl < 0; i--) streak++;
-  const ck = store.get("ck_" + today, {});
-  const maxN = RULES.max_trades_day || 0;
-  return `<div class="grid cols2"><div><div class="card"><h3>Сегодня</h3>
-    <div>Результат: <b class="${cls(pnl)}">${money(pnl)} USDT</b> · сделок ${ts.length}${maxN ? ` из ${maxN}` : ""} · минусов подряд ${streak}</div>
-    ${RULES.daily_loss_pct ? `<div class="muted" style="margin-top:8px">Дневной лимит убытка ${num(RULES.daily_loss_pct, 1)}% = ${money(lim, false)} USDT</div>
-    <div class="progress"><i style="width:${Math.min(100, used * 100)}%;background:${used >= 1 ? "var(--neg)" : used > .6 ? "var(--warn)" : "var(--pos)"}"></i></div>` : ""}
-    ${used >= 1 ? `<div class="insight bad"><b>Лимит дня исчерпан</b>По правилам — стоп торговли до завтра.</div>` : ""}
-    ${RULES.pause_after_losses && streak >= RULES.pause_after_losses ? `<div class="insight warn"><b>${streak} минуса подряд</b>Пауза ${RULES.pause_minutes || 30} минут.</div>` : ""}
-    ${maxN && ts.length >= maxN ? `<div class="insight warn"><b>Лимит сделок на день</b>Сегодня больше не входить.</div>` : ""}</div>
-    <div class="card"><h3>Чек-лист перед входом</h3>${RULES.checklist.length ? "" : `<div class="empty">Пунктов пока нет — добавь их через «Изменить» в правилах.</div>`}${(RULES.checklist || []).map((c, i) => `<label class="check"><input type="checkbox" data-c="${i}" ${ck[i] ? "checked" : ""}><span>${esc(c)}</span></label>`).join("")}
-    <div class="bar" style="margin-top:10px"><button class="nav-btn" id="ck-reset">Сбросить отметки</button></div></div></div>
-    <div>${noStore()}${RED ? rulesEditor(RULES) : `<div class="card"><div class="item-h"><h3>Мои правила</h3><span class="acts"><button class="btn sm" id="r-edit">Изменить</button></span></div>
-    ${RULES.rules.length ? `<ol class="rules">${RULES.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ol>` : `<div class="empty">Правил пока нет — нажми «Изменить».</div>`}
-</div>`}</div></div>`;
+// ---- Психология и мысли
+// Слева — один большой текст «психология в целом» (пишет сам пользователь), справа — мысли с датой добавления.
+let RED = false, TED = null; // RED: редактируется психология; TED: id редактируемой мысли
+const fStamp = ms => { const d = new Date(ms); return `${fDate(ms)} ${fTime(ms)}, ${WD[wd(ms)].toLowerCase()}`; };
+TABS.psych = () => {
+  const P = DB.data.psych || "", th = (DB.data.thoughts || []).slice().sort((a, b) => b.t - a.t);
+  const left = RED
+    ? `<div class="card editor"><h3>Психология</h3><div class="form"><label>Твои принципы, состояние, ошибки мышления, что помогает держать себя в руках. Пустая строка — новый абзац, строка с «- » — пункт списка, **текст** — жирный.
+      <textarea id="ps-text" rows="22">${esc(P)}</textarea></label></div>
+      <div class="bar" style="margin-top:12px"><button class="btn pri" id="ps-save">Сохранить</button><button class="btn" id="ps-cancel">Отмена</button></div></div>`
+    : `<div class="card"><div class="item-h"><h3>Психология</h3><span class="acts"><button class="btn sm" id="ps-edit">Изменить</button></span></div>
+      ${P.trim() ? `<div class="note-body psych">${md(P)}</div>` : `<div class="empty">Здесь будет твоя психология в целом: принципы, как ведёшь себя в просадке и после прибыли, что выбивает из колеи. Нажми «Изменить».</div>`}</div>`;
+  const item = x => TED === x.id
+    ? `<div class="card editor thought"><div class="muted hint">${fStamp(x.t)}${x.edited ? " · изменено " + fStamp(x.edited) : ""}</div>
+      <div class="form"><textarea id="th-edit" rows="5">${esc(x.text)}</textarea></div>
+      <div class="bar" style="margin-top:8px"><button class="btn pri sm" id="th-esave">Сохранить</button><button class="btn sm" id="th-ecancel">Отмена</button></div></div>`
+    : `<div class="card thought"><div class="item-h"><span class="badge th-date">${fStamp(x.t)}</span>
+      <span class="acts"><button class="btn sm" data-th-ed="${x.id}">Изменить</button><button class="btn sm" data-th-del="${x.id}">Удалить</button></span></div>
+      <div class="note-body">${md(x.text)}</div>${x.edited ? `<div class="muted hint">изменено ${fStamp(x.edited)}</div>` : ""}</div>`;
+  return `<div class="grid cols2"><div>${noStore()}${left}</div>
+    <div><div class="card"><h3>Новая мысль</h3><div class="form"><textarea id="th-new" rows="4" placeholder="Что сейчас в голове? Дата и время сохранятся сами."></textarea></div>
+      <div class="bar" style="margin-top:8px"><button class="btn pri" id="th-add">Добавить</button><span class="muted hint">Ctrl+Enter — добавить</span></div></div>
+    ${th.length ? th.map(item).join("") : `<div class="card empty">Мыслей пока нет.</div>`}</div></div>`;
 };
-TABS.rules_after = () => {
-  const today = dayKey(Date.now());
+TABS.psych_after = () => {
   if (RED) {
-    $("#r-cancel").onclick = () => { RED = false; render(); };
-    $("#r-save").onclick = async () => {
-      const lines = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
-      const R = { rules: lines("#r-rules"), checklist: lines("#r-check") };
-      document.querySelectorAll("[data-r]").forEach(i => R[i.dataset.r] = i.value === "" ? 0 : +i.value.replace(",", "."));
-      DB.data.rules = R; await dbSave("rules"); RED = false; render();
-    };
-  } else $("#r-edit").onclick = () => { RED = true; render(); };
-  document.querySelectorAll("[data-c]").forEach(c => c.onchange = () => { const ck = store.get("ck_" + today, {}); ck[c.dataset.c] = c.checked; store.set("ck_" + today, ck); });
-  $("#ck-reset").onclick = () => { store.set("ck_" + today, {}); render(); };
+    $("#ps-cancel").onclick = () => { RED = false; render(); };
+    $("#ps-save").onclick = async () => { DB.data.psych = $("#ps-text").value; await dbSave("psych"); RED = false; render(); };
+  } else $("#ps-edit").onclick = () => { RED = true; render(); $("#ps-text").focus(); };
+  const add = async () => { const v = $("#th-new").value.trim(); if (!v) return;
+    DB.data.thoughts = [{ id: uid(), t: Date.now(), text: v }, ...(DB.data.thoughts || [])]; await dbSave("thoughts"); render(); };
+  $("#th-add").onclick = add;
+  $("#th-new").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } };
+  document.querySelectorAll("[data-th-ed]").forEach(b => b.onclick = () => { TED = b.dataset.thEd; render(); const i = $("#th-edit"); if (i) i.focus(); });
+  document.querySelectorAll("[data-th-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("Удалить эту мысль? Вернуть можно только из резервной копии.")) return;
+    DB.data.thoughts = DB.data.thoughts.filter(x => x.id !== b.dataset.thDel); await dbSave("thoughts"); render(); });
+  if (TED) {
+    $("#th-ecancel").onclick = () => { TED = null; render(); };
+    $("#th-esave").onclick = async () => { const x = DB.data.thoughts.find(y => y.id === TED), v = $("#th-edit").value.trim();
+      if (x && v) { x.text = v; x.edited = Date.now(); await dbSave("thoughts"); } TED = null; render(); };
+  }
 };
 
 // ------------------------------------------------------------------ запуск
@@ -565,8 +560,8 @@ function applyTheme(t) { document.documentElement.dataset.theme = t; }
 applyTheme(store.get("theme", "dark"));
 $("#theme-btn").onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; store.set("theme", t); applyTheme(t); };
 $("#tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return;
-  if ((EDIT || RED) && b.dataset.tab !== TAB && !confirm("Есть несохранённая запись. Уйти без сохранения?")) return;
-  if (b.dataset.tab !== TAB) { EDIT = null; RED = false; }
+  if ((EDIT || RED || TED) && b.dataset.tab !== TAB && !confirm("Есть несохранённая запись. Уйти без сохранения?")) return;
+  if (b.dataset.tab !== TAB) { EDIT = null; RED = false; TED = null; }
   TAB = b.dataset.tab; store.set("tab", TAB); history.replaceState(null, "", "#" + TAB); render(); window.scrollTo(0, 0); };
 $("#src-filter").onclick = e => { const b = e.target.closest("button"); if (!b) return; SRC = b.dataset.v; store.set("src", SRC); render(); };
 $("#sync-info").textContent = META.synced_at ? `обновлено ${fDT(META.synced_at)} · ${ALL.length} сделок${META.start_from ? ` с ${fDay(META.start_from)}` : ""} · баланс ${num(META.balance)} USDT` : "данные ещё не загружены";
@@ -584,12 +579,12 @@ $("#bk-file").onchange = async e => {
     if (j.app !== "trading_journal" || !j.data) throw new Error("это не копия журнала");
     const d = j.data;
     if (!confirm(`Загрузить копию от ${(j.saved || "").slice(0, 10)}? Записей: ${(d.notes || []).length}, сетапов: ${(d.setups || []).length}. Текущие записи в этом браузере заменятся.`)) return;
-    DB.data = { notes: d.notes || [], setups: d.setups || [], rules: d.rules || null, tags: d.tags || {} };
+    DB.data = { notes: d.notes || [], setups: d.setups || [], rules: d.rules || null, tags: d.tags || {}, psych: d.psych || "", thoughts: d.thoughts || [] };
     for (const k of Object.keys(DB.data)) await dbSave(k);
-    EDIT = null; RED = false; render();
+    EDIT = null; RED = false; TED = null; render();
   } catch (err) { alert("Не получилось загрузить: " + err.message); }
 };
-window.addEventListener("beforeunload", e => { if (EDIT || RED) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (EDIT || RED || TED) { e.preventDefault(); e.returnValue = ""; } });
 // Сброс журнала по команде из journal/config.json (reset_id): записи, отметки сделок и правила стираются,
 // сетапы остаются. Перед очисткой всё копируется в IndexedDB под ключом backup_<reset_id>.
 async function applyReset() {
