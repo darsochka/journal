@@ -160,4 +160,7 @@ body.noscroll { overflow: hidden; }
   .tm-kpis { grid-template-columns: repeat(2, 1fr); }
 }
 .month-pick { font-weight: 600; min-width: 150px; color: var(--text); cursor: pointer; }
+.note-body.psych { font-size: 15px; line-height: 1.6; }
+.thought .th-date { margin-left: 0; color: var(--acc); border-color: var(--acc); }
+.thought .note-body p:first-child { margin-top: 8px; }
 .bk { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
