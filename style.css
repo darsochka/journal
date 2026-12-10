@@ -163,4 +163,10 @@ body.noscroll { overflow: hidden; }
 .note-body.psych { font-size: 15px; line-height: 1.6; }
 .thought .th-date { margin-left: 0; color: var(--acc); border-color: var(--acc); }
 .thought .note-body p:first-child { margin-top: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips.toc { margin-bottom: 14px; }
+.chips a.btn { text-decoration: none; }
+.narrow { max-width: 820px; }
+th[data-ss] { cursor: pointer; user-select: none; white-space: nowrap; }
+th[data-ss]:hover { color: var(--acc); }
 .bk { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
