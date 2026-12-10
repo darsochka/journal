@@ -605,8 +605,8 @@ TABS.psych_after = () => {
 TABS.thoughts = () => {
   const th = (DB.data.thoughts || []).slice().sort((a, b) => b.t - a.t);
   const item = x => TED === x.id
-    ? `<div class="card editor thought"><div class="muted hint">${fStamp(x.t)}${x.edited ? " · изменено " + fStamp(x.edited) : ""}</div>
-      <div class="form"><textarea id="th-edit" rows="5">${esc(x.text)}</textarea></div>
+    ? `<div class="card editor thought"><div class="form"><label>Дата и время мысли<input type="datetime-local" id="th-edate" value="${dayKey(x.t)}T${fTime(x.t)}"></label>
+      <textarea id="th-edit" rows="5">${esc(x.text)}</textarea></div>
       <div class="bar" style="margin-top:8px"><button class="btn pri sm" id="th-esave">Сохранить</button><button class="btn sm" id="th-ecancel">Отмена</button></div></div>`
     : `<div class="card thought"><div class="item-h"><span class="badge th-date">${fStamp(x.t)}</span>
       <span class="acts"><button class="btn sm" data-th-ed="${x.id}">Изменить</button><button class="btn sm" data-th-del="${x.id}">Удалить</button></span></div>
@@ -627,7 +627,9 @@ TABS.thoughts_after = () => {
   if (TED) {
     $("#th-ecancel").onclick = () => { TED = null; render(); };
     $("#th-esave").onclick = async () => { const x = DB.data.thoughts.find(y => y.id === TED), v = $("#th-edit").value.trim();
-      if (x && v) { x.text = v; x.edited = Date.now(); await dbSave("thoughts"); } TED = null; render(); };
+      const dv = $("#th-edate").value, t = dv ? new Date(dv).getTime() : NaN; // datetime-local → местное время
+      if (dv && !isFinite(t)) { alert("Не получилось прочитать дату."); return; }
+      if (x && v) { if (x.text !== v) x.edited = Date.now(); x.text = v; if (isFinite(t)) x.t = t; await dbSave("thoughts"); } TED = null; render(); };
   }
 };
 
