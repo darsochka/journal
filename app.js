@@ -12,7 +12,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 
 // ------------------------------------------------------------------ мои записи: анализ, сетапы, правила (+ фото)
 // Хранятся в IndexedDB этого браузера. Резервная копия — файл JSON (кнопки внизу страницы).
-const DB = { data: { notes: [], setups: [], rules: null, tags: {}, psych: "", thoughts: [] }, ok: false, h: null }; // tags: id сделки → id сетапа
+const DB = { data: { notes: [], setups: [], rules: null, tags: {}, psych: "", psy: [], thoughts: [] }, ok: false, h: null }; // tags: id сделки → id сетапа
 const setupOf = t => { const id = DB.data.tags[t.id]; return id && DB.data.setups.some(s => s.id === id) ? id : ""; };
 const setupSelect = t => { const cur = setupOf(t);
   return `<select class="stag ${cur ? "on" : ""}" data-tag="${t.id}" aria-label="Сетап сделки"><option value="">— сетап</option>${DB.data.setups.map(s => `<option value="${s.id}" ${s.id === cur ? "selected" : ""}>${esc(s.name)}</option>`).join("")}<option value="__new">+ новый сетап…</option></select>`; };
@@ -29,6 +29,9 @@ async function dbLoad() {
       if (v !== undefined) DB.data[k] = v;
     }
     DB.ok = true;
+    // старый единый текст психологии → первый раздел «Общее»
+    if (!(DB.data.psy || []).length && (DB.data.psych || "").trim()) {
+      DB.data.psy = [{ id: uid(), t: Date.now(), title: "Общее", text: DB.data.psych }]; await dbSave("psy"); }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   } catch { DB.ok = false; }
 }
@@ -132,8 +135,7 @@ const WD = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const wd = ms => (new Date(ms).getDay() + 6) % 7;
 
 // ------------------------------------------------------------------ данные
-let SRC = store.get("src", "all");
-const trades = () => SRC === "all" ? ALL : ALL.filter(t => t.src === SRC);
+const trades = () => ALL; // фильтр «Все / Ручные / САНЯ» убран — САНЯ больше не используется
 
 // баланс до/после каждой сделки (восстановлен от текущего баланса; вводы и выводы не учтены)
 (function balances() {
@@ -232,10 +234,9 @@ if (location.hash) TAB = location.hash.slice(1);
 
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === TAB));
-  document.querySelectorAll("#src-filter button").forEach(b => b.classList.toggle("on", b.dataset.v === SRC));
   const v = $("#view");
   if (!TABS[TAB]) TAB = "stats"; // убранные вкладки (Анализ, Риск-менеджмент) → Статистика
-  if (!ALL.length && !["setups", "psych"].includes(TAB)) {
+  if (!ALL.length && !["setups", "psych", "thoughts"].includes(TAB)) {
     v.innerHTML = `<div class="card empty">${META.start_from ? `Журнал ведётся с ${fDay(META.start_from)}. Сделок с этой даты пока нет — они появятся сами (обновление каждый час).`
       : `Сделок пока нет. Запусти <b>journal\\sync.bat</b>, чтобы загрузить их с Bybit.`}</div>`; return; }
   v.innerHTML = (TABS[TAB] || TABS.stats)();
@@ -375,7 +376,7 @@ TABS.journal = () => {
   JLIST = ts;
   const per = 50, pages = Math.max(1, Math.ceil(ts.length / per)); JF.page = Math.min(JF.page, pages - 1);
   const rows = ts.slice(JF.page * per, (JF.page + 1) * per).map(t => {
-    const main = `<tr data-id="${t.id}" style="cursor:pointer"><td>${fDT(t.close)}</td><td><button class="chart-btn" data-chart="${t.id}" title="Открыть график сделки" aria-label="График ${esc(t.sym)}">${CANDLE_ICON}</button><b>${esc(t.sym.replace("USDT", ""))}</b>${t.src === "sanya" ? ' <span class="tag bot">САНЯ</span>' : ""} ${setupSelect(t)}</td>
+    const main = `<tr data-id="${t.id}" style="cursor:pointer"><td>${fDT(t.close)}</td><td><button class="chart-btn" data-chart="${t.id}" title="Открыть график сделки" aria-label="График ${esc(t.sym)}">${CANDLE_ICON}</button><b>${esc(t.sym.replace("USDT", ""))}</b>${setupSelect(t)}</td>
       <td><span class="tag ${t.side}">${t.side === "long" ? "Лонг" : "Шорт"}</span></td><td class="n">${price(t.entry)}</td><td class="n">${price(t.exit)}</td>
       <td class="n">${num(t.value, 0)}</td><td class="n">${dur(t.dur)}</td><td class="n ${cls(t.move)}">${t.move == null ? "—" : num(t.move) + "%"}</td>
       <td class="n ${cls(t.pnl)}"><b>${money(t.pnl)}</b></td><td class="n ${cls(t.retPct)}">${pct(t.retPct, 2)}</td></tr>`;
@@ -483,7 +484,13 @@ TABS.breakdown_after = () => {
   $("#bmin").onchange = e => { BMIN = +e.target.value; store.set("bmin", BMIN); render(); };
 };
 
-const md = s => esc(s).split(/\n\s*\n+/).map(p => /^- /m.test(p) ? `<ul>${p.split(/\n/).map(l => `<li>${l.replace(/^- /, "")}</li>`).join("")}</ul>` : `<p>${p.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`).join("");
+// мини-разметка: пустая строка — абзац, «- » — пункт списка (пустые пункты не показываются), **жирный**
+const md = s => esc(s).split(/\n\s*\n+/).map(p => {
+  const inl = x => x.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"), out = []; let tx = [], ul = [];
+  const ft = () => { if (tx.length) out.push(`<p>${tx.map(inl).join("<br>")}</p>`); tx = []; };
+  const fu = () => { if (ul.length) out.push(`<ul>${ul.map(l => `<li>${inl(l)}</li>`).join("")}</ul>`); ul = []; };
+  for (const l of p.split("\n")) { if (/^\s*-(\s|$)/.test(l)) { ft(); const v = l.replace(/^\s*-\s?/, ""); if (v.trim()) ul.push(v); } else { fu(); tx.push(l); } }
+  ft(); fu(); return out.join(""); }).join("");
 const fDay = k => k ? k.slice(0, 10).split("-").reverse().join(".") + (k.length > 10 ? " " + k.slice(11, 16) : "") : "";
 // ---- Сетапы (свои, с фото)
 const SIDE = { long: ["Лонг", "long"], short: ["Шорт", "short"], both: ["Лонг и шорт", ""] };
@@ -494,13 +501,23 @@ function setupStats(st) {
     ${k("Ср. прибыль / убыток", `${money(st.avgW, false)} / ${money(st.avgL, false)}`)}${k("Профит-фактор", st.pf === Infinity ? "∞" : num(st.pf))}
     ${k("Комиссии", money(-st.fees))}${k("Ср. время", dur(Math.round(st.avgDur)))}</div>`;
 }
+const SS = store.get("ss", { sort: "pnl", dir: -1 }); // сортировка таблицы сравнения сетапов
 TABS.setups = () => {
   const by = groupBy(trades(), t => setupOf(t) || "none");
   const S = id => stats(by.get(id) || []);
-  const rows = [...DB.data.setups.map(s => [esc(s.name), S(s.id)]), ["<span class=\"muted\">Без сетапа</span>", S("none")]].filter(r => r[1].n);
-  const table = rows.length ? `<div class="card tbl-wrap"><h3>Сравнение сетапов</h3><table><thead><tr><th>Сетап</th><th class="n">Сделок</th><th class="n">Винрейт</th><th class="n">Итог, USDT</th><th class="n">Ср. прибыль / убыток</th><th class="n">Профит-фактор</th></tr></thead><tbody>
-    ${rows.map(([n, st]) => `<tr><td>${n}</td><td class="n">${st.n}</td><td class="n">${pct(st.wr)}</td><td class="n ${cls(st.pnl)}"><b>${money(st.pnl)}</b></td><td class="n">${money(st.avgW, false)} / ${money(st.avgL, false)}</td><td class="n">${st.pf === Infinity ? "∞" : num(st.pf)}</td></tr>`).join("")}</tbody></table></div>` : "";
-  const list = DB.data.setups.map(s => EDIT && EDIT.item.id === s.id ? "" : `<div class="card"><div class="item-h"><h2>${esc(s.name)} <span class="tag ${SIDE[s.side || "both"][1]}">${SIDE[s.side || "both"][0]}</span></h2>
+  const rows = [...DB.data.setups.map(s => ({ name: s.name, html: esc(s.name), st: S(s.id), ts: by.get(s.id) || [] })),
+    { name: "", html: "<span class=\"muted\">Без сетапа</span>", st: S("none"), ts: by.get("none") || [] }].filter(r => r.st.n);
+  for (const r of rows) { const s = r.st; r.v = { name: r.name.toLowerCase(), n: s.n, wr: s.wr, pnl: s.pnl, ret: r.ts.reduce((a, t) => a + (t.retPct || 0), 0),
+    exp: s.exp, avgW: s.avgW, avgL: s.avgL, pf: s.pf, fees: s.fees }; }
+  const val = (r, k) => r.v[k] == null ? -Infinity : r.v[k];
+  rows.sort((a, b) => { const x = val(a, SS.sort), y = val(b, SS.sort); return (x > y ? 1 : x < y ? -1 : 0) * SS.dir; });
+  const th = (k, l, n = 1) => `<th class="${n ? "n" : ""}" data-ss="${k}" title="Сортировать">${l}${SS.sort === k ? (SS.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
+  const table = rows.length ? `<div class="card tbl-wrap"><h3>Сравнение сетапов <span class="muted hint">нажми на заголовок столбца, чтобы отсортировать</span></h3><table><thead><tr>
+    ${th("name", "Сетап", 0)}${th("n", "Сделок")}${th("wr", "Винрейт")}${th("pnl", "Итог, USDT")}${th("ret", "Итог, % депо")}${th("exp", "На сделку")}${th("avgW", "Ср. прибыль")}${th("avgL", "Ср. убыток")}${th("pf", "Профит-фактор")}${th("fees", "Комиссии")}</tr></thead><tbody>
+    ${rows.map(({ html, st, v }) => `<tr><td>${html}</td><td class="n">${st.n}</td><td class="n">${pct(st.wr)}</td><td class="n ${cls(st.pnl)}"><b>${money(st.pnl)}</b></td><td class="n ${cls(v.ret)}">${pct(v.ret, 2)}</td>
+      <td class="n ${cls(st.exp)}">${money(st.exp)}</td><td class="n pos">${money(st.avgW, false)}</td><td class="n neg">${money(st.avgL, false)}</td><td class="n">${st.pf === Infinity ? "∞" : num(st.pf)}</td><td class="n">${money(-st.fees)}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const ord = new Map(rows.map((r, i) => [r.name, i])); // карточки идут в том же порядке, что и таблица; без сделок — в конце
+  const list = DB.data.setups.slice().sort((a, b) => (ord.get(a.name) ?? 1e9) - (ord.get(b.name) ?? 1e9)).map(s => EDIT && EDIT.item.id === s.id ? "" : `<div class="card"><div class="item-h"><h2>${esc(s.name)} <span class="tag ${SIDE[s.side || "both"][1]}">${SIDE[s.side || "both"][0]}</span></h2>
     <span class="acts"><button class="btn sm" data-ed-setups="${s.id}">Изменить</button><button class="btn sm" data-del-setups="${s.id}">Удалить</button></span></div>
     ${setupStats(S(s.id))}
     ${s.idea ? `<div class="note-body">${md(s.idea)}</div>` : ""}
@@ -509,20 +526,84 @@ TABS.setups = () => {
   return `<div class="bar"><h2 class="grow" style="margin:0">Мои сетапы</h2><button class="btn pri" id="add-setup">+ Новый сетап</button></div>${noStore()}
     ${formHtml("setups")}${table}${list || (EDIT ? "" : `<div class="card empty">Сетапов пока нет. Нажми «+ Новый сетап»: название, когда входишь, где стоп и тейк, и скриншоты примеров.</div>`)}`;
 };
-TABS.setups_after = () => { $("#add-setup").onclick = () => startEdit("setups"); bindForm("setups"); itemActions("setups"); };
+TABS.setups_after = () => { $("#add-setup").onclick = () => startEdit("setups"); bindForm("setups"); itemActions("setups");
+  document.querySelectorAll("th[data-ss]").forEach(h => h.onclick = () => { const k = h.dataset.ss;
+    SS.dir = SS.sort === k ? -SS.dir : (k === "name" || k === "avgL" ? 1 : -1); SS.sort = k; store.set("ss", SS); render(); }); };
 
-// ---- Психология и мысли
-// Слева — один большой текст «психология в целом» (пишет сам пользователь), справа — мысли с датой добавления.
-let RED = false, TED = null; // RED: редактируется психология; TED: id редактируемой мысли
+// ---- Психология: свои разделы (тильт, FOMO, …), у каждого заголовок и текст
+let RED = null, TED = null; // RED: редактируемый раздел психологии {item, isNew}; TED: id редактируемой мысли
 const fStamp = ms => { const d = new Date(ms); return `${fDate(ms)} ${fTime(ms)}, ${WD[wd(ms)].toLowerCase()}`; };
+const PSY_Q = `**Как это проявляется у меня?** (мысли, ощущения в теле, что делаю руками)
+-
+
+**Что это запускает?** (ситуации, суммы, время дня, события)
+-
+
+**Чего мне это уже стоило?** (конкретные сделки и суммы)
+-
+
+**Моё правило** (если …, то …)
+- Если …, то …
+
+**Что делаю в моменте** (план на 1–2 минуты)
+-
+
+**Как пойму, что справляюсь**
+- `;
+const PSY_PRESETS = {
+  "Тильт": ["Злость и желание отыграться после убытка или серии убытков.", "**Мой стоп на день** (сумма или число минусов подряд, после которых закрываю терминал)\n- "],
+  "FOMO": ["Страх упустить движение: вход без сигнала, догоняю цену, вхожу посреди импульса.", "**Чем мой вход по сетапу отличается от входа из FOMO?**\n- "],
+  "Страх входа": ["Вижу свой сетап, но не нажимаю; захожу меньшим объёмом; закрываю раньше плана.", "**Что самое плохое случится, если сделка по сетапу уйдёт в стоп?**\n- "],
+  "Пересиживание убытка": ["Двигаю или убираю стоп, усредняю, жду «сейчас вернётся».", "**Где ставлю стоп и когда его можно двигать?**\n- "],
+  "После прибыли": ["Эйфория и переторговка после хорошей сделки или дня.", "**Что делаю после того, как дневная цель взята?**\n- "],
+  "Режим и состояние": ["Сон, еда, усталость, настроение — когда я торгую лучше и хуже.", "**В каком состоянии я не торгую совсем?**\n- "],
+};
+const psyNew = (title = "") => { const p = PSY_PRESETS[title]; return { id: uid(), t: Date.now(), title, text: p ? `${p[0]}\n\n${PSY_Q}\n\n${p[1]}` : "" }; };
 TABS.psych = () => {
-  const P = DB.data.psych || "", th = (DB.data.thoughts || []).slice().sort((a, b) => b.t - a.t);
-  const left = RED
-    ? `<div class="card editor"><h3>Психология</h3><div class="form"><label>Твои принципы, состояние, ошибки мышления, что помогает держать себя в руках. Пустая строка — новый абзац, строка с «- » — пункт списка, **текст** — жирный.
-      <textarea id="ps-text" rows="22">${esc(P)}</textarea></label></div>
-      <div class="bar" style="margin-top:12px"><button class="btn pri" id="ps-save">Сохранить</button><button class="btn" id="ps-cancel">Отмена</button></div></div>`
-    : `<div class="card"><div class="item-h"><h3>Психология</h3><span class="acts"><button class="btn sm" id="ps-edit">Изменить</button></span></div>
-      ${P.trim() ? `<div class="note-body psych">${md(P)}</div>` : `<div class="empty">Здесь будет твоя психология в целом: принципы, как ведёшь себя в просадке и после прибыли, что выбивает из колеи. Нажми «Изменить».</div>`}</div>`;
+  const S = DB.data.psy || [], have = new Set(S.map(s => s.title.trim().toLowerCase()));
+  const editor = RED ? `<div class="card editor" id="pe-form"><h3>${RED.isNew ? "Новый раздел" : "Изменить раздел"}</h3><div class="form">
+      <label>Название раздела<input type="text" id="pe-title" value="${esc(RED.item.title)}" placeholder="Например: Работа с тильтом"></label>
+      <label>Текст. Пустая строка — новый абзац, «- » в начале строки — пункт списка, **текст** — жирный.
+      <textarea id="pe-text" rows="20">${esc(RED.item.text)}</textarea></label></div>
+      <div class="bar" style="margin-top:12px"><button class="btn pri" id="pe-save">Сохранить</button><button class="btn" id="pe-cancel">Отмена</button><span class="grow"></span><button class="btn sm" id="pe-q" title="Добавить в конец текста вопросы, на которые стоит ответить">+ вопросы-подсказки</button></div></div>` : "";
+  const pre = Object.keys(PSY_PRESETS).filter(k => !have.has(k.toLowerCase()));
+  const presets = pre.length && !RED ? `<div class="card"><h3>${S.length ? "Добавить ещё раздел" : "С чего начать"}</h3>
+    ${S.length ? "" : `<p class="muted">Раздел — это одна проблема, с которой ты работаешь. Нажми на готовый: в нём уже будут вопросы, на которые нужно ответить своими словами. Или создай свой через «+ Новый раздел».</p>`}
+    <div class="chips">${pre.map(k => `<button class="btn sm" data-psy-pre="${esc(k)}">+ ${esc(k)}</button>`).join("")}</div></div>` : "";
+  const toc = S.length > 1 ? `<div class="chips toc">${S.map(s => `<a class="btn sm" href="#psy-${s.id}" data-psy-go="${s.id}">${esc(s.title || "Без названия")}</a>`).join("")}</div>` : "";
+  const cards = S.map((s, i) => RED && RED.item.id === s.id ? "" : `<div class="card" id="psy-${s.id}"><div class="item-h"><h2>${esc(s.title || "Без названия")}</h2>
+    <span class="acts"><button class="btn sm" data-psy-mv="${i},-1" ${i ? "" : "disabled"} aria-label="Выше">↑</button><button class="btn sm" data-psy-mv="${i},1" ${i < S.length - 1 ? "" : "disabled"} aria-label="Ниже">↓</button>
+    <button class="btn sm" data-psy-ed="${s.id}">Изменить</button><button class="btn sm" data-psy-del="${s.id}">Удалить</button></span></div>
+    ${s.text.trim() ? `<div class="note-body psych">${md(s.text)}</div>` : `<div class="empty">Пусто. Нажми «Изменить».</div>`}</div>`).join("");
+  return `<div class="bar"><h2 class="grow" style="margin:0">Психология</h2><button class="btn pri" id="psy-add">+ Новый раздел</button></div>${noStore()}
+    ${editor}${toc}${cards}${presets}`;
+};
+TABS.psych_after = () => {
+  const edit = item => { RED = item; render(); const f = $("#pe-form"); if (f) { f.scrollIntoView({ block: "start", behavior: "smooth" }); $(item.isNew && !item.item.title ? "#pe-title" : "#pe-text").focus({ preventScroll: true }); } };
+  $("#psy-add").onclick = () => edit({ isNew: true, item: psyNew() });
+  document.querySelectorAll("[data-psy-pre]").forEach(b => b.onclick = () => edit({ isNew: true, item: psyNew(b.dataset.psyPre) }));
+  document.querySelectorAll("[data-psy-ed]").forEach(b => b.onclick = () => edit({ isNew: false, item: { ...DB.data.psy.find(x => x.id === b.dataset.psyEd) } }));
+  document.querySelectorAll("[data-psy-go]").forEach(a => a.onclick = e => { e.preventDefault(); const c = $("#psy-" + a.dataset.psyGo); if (c) c.scrollIntoView({ behavior: "smooth" }); });
+  document.querySelectorAll("[data-psy-mv]").forEach(b => b.onclick = async () => { const [i, d] = b.dataset.psyMv.split(",").map(Number), a = DB.data.psy;
+    [a[i], a[i + d]] = [a[i + d], a[i]]; await dbSave("psy"); render(); });
+  document.querySelectorAll("[data-psy-del]").forEach(b => b.onclick = async () => { const s = DB.data.psy.find(x => x.id === b.dataset.psyDel);
+    if (!confirm(`Удалить раздел «${s.title || "Без названия"}»? Вернуть можно только из резервной копии.`)) return;
+    DB.data.psy = DB.data.psy.filter(x => x !== s); await dbSave("psy"); render(); });
+  if (!RED) return;
+  const sync = () => { RED.item.title = $("#pe-title").value; RED.item.text = $("#pe-text").value; };
+  $("#pe-title").oninput = $("#pe-text").oninput = sync;
+  $("#pe-q").onclick = () => { const t = $("#pe-text"); t.value = (t.value.trim() ? t.value.replace(/\s+$/, "") + "\n\n" : "") + PSY_Q; sync(); t.focus(); };
+  $("#pe-cancel").onclick = () => { RED = null; render(); };
+  $("#pe-save").onclick = async () => { sync(); const it = RED.item; it.title = it.title.trim();
+    if (!it.title) { alert("Напиши название раздела."); return; }
+    const a = DB.data.psy, i = a.findIndex(x => x.id === it.id);
+    if (i >= 0) { it.edited = Date.now(); a[i] = it; } else a.push(it);
+    RED = null; await dbSave("psy"); render(); };
+};
+
+// ---- Мысли: с датой и временем добавления
+TABS.thoughts = () => {
+  const th = (DB.data.thoughts || []).slice().sort((a, b) => b.t - a.t);
   const item = x => TED === x.id
     ? `<div class="card editor thought"><div class="muted hint">${fStamp(x.t)}${x.edited ? " · изменено " + fStamp(x.edited) : ""}</div>
       <div class="form"><textarea id="th-edit" rows="5">${esc(x.text)}</textarea></div>
@@ -530,16 +611,11 @@ TABS.psych = () => {
     : `<div class="card thought"><div class="item-h"><span class="badge th-date">${fStamp(x.t)}</span>
       <span class="acts"><button class="btn sm" data-th-ed="${x.id}">Изменить</button><button class="btn sm" data-th-del="${x.id}">Удалить</button></span></div>
       <div class="note-body">${md(x.text)}</div>${x.edited ? `<div class="muted hint">изменено ${fStamp(x.edited)}</div>` : ""}</div>`;
-  return `<div class="grid cols2"><div>${noStore()}${left}</div>
-    <div><div class="card"><h3>Новая мысль</h3><div class="form"><textarea id="th-new" rows="4" placeholder="Что сейчас в голове? Дата и время сохранятся сами."></textarea></div>
+  return `<div class="narrow">${noStore()}<div class="card"><h3>Новая мысль</h3><div class="form"><textarea id="th-new" rows="4" placeholder="Что сейчас в голове? Дата и время сохранятся сами."></textarea></div>
       <div class="bar" style="margin-top:8px"><button class="btn pri" id="th-add">Добавить</button><span class="muted hint">Ctrl+Enter — добавить</span></div></div>
-    ${th.length ? th.map(item).join("") : `<div class="card empty">Мыслей пока нет.</div>`}</div></div>`;
+    ${th.length ? th.map(item).join("") : `<div class="card empty">Мыслей пока нет.</div>`}</div>`;
 };
-TABS.psych_after = () => {
-  if (RED) {
-    $("#ps-cancel").onclick = () => { RED = false; render(); };
-    $("#ps-save").onclick = async () => { DB.data.psych = $("#ps-text").value; await dbSave("psych"); RED = false; render(); };
-  } else $("#ps-edit").onclick = () => { RED = true; render(); $("#ps-text").focus(); };
+TABS.thoughts_after = () => {
   const add = async () => { const v = $("#th-new").value.trim(); if (!v) return;
     DB.data.thoughts = [{ id: uid(), t: Date.now(), text: v }, ...(DB.data.thoughts || [])]; await dbSave("thoughts"); render(); };
   $("#th-add").onclick = add;
@@ -561,9 +637,8 @@ applyTheme(store.get("theme", "dark"));
 $("#theme-btn").onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; store.set("theme", t); applyTheme(t); };
 $("#tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return;
   if ((EDIT || RED || TED) && b.dataset.tab !== TAB && !confirm("Есть несохранённая запись. Уйти без сохранения?")) return;
-  if (b.dataset.tab !== TAB) { EDIT = null; RED = false; TED = null; }
+  if (b.dataset.tab !== TAB) { EDIT = null; RED = null; TED = null; }
   TAB = b.dataset.tab; store.set("tab", TAB); history.replaceState(null, "", "#" + TAB); render(); window.scrollTo(0, 0); };
-$("#src-filter").onclick = e => { const b = e.target.closest("button"); if (!b) return; SRC = b.dataset.v; store.set("src", SRC); render(); };
 $("#sync-info").textContent = META.synced_at ? `обновлено ${fDT(META.synced_at)} · ${ALL.length} сделок${META.start_from ? ` с ${fDay(META.start_from)}` : ""} · баланс ${num(META.balance)} USDT` : "данные ещё не загружены";
 
 // резервная копия моих записей (анализ, сетапы, правила, фото) в файл и обратно
@@ -579,9 +654,10 @@ $("#bk-file").onchange = async e => {
     if (j.app !== "trading_journal" || !j.data) throw new Error("это не копия журнала");
     const d = j.data;
     if (!confirm(`Загрузить копию от ${(j.saved || "").slice(0, 10)}? Записей: ${(d.notes || []).length}, сетапов: ${(d.setups || []).length}. Текущие записи в этом браузере заменятся.`)) return;
-    DB.data = { notes: d.notes || [], setups: d.setups || [], rules: d.rules || null, tags: d.tags || {}, psych: d.psych || "", thoughts: d.thoughts || [] };
+    DB.data = { notes: d.notes || [], setups: d.setups || [], rules: d.rules || null, tags: d.tags || {}, psych: d.psych || "", psy: d.psy || [], thoughts: d.thoughts || [] };
+    if (!DB.data.psy.length && DB.data.psych.trim()) DB.data.psy = [{ id: uid(), t: Date.now(), title: "Общее", text: DB.data.psych }];
     for (const k of Object.keys(DB.data)) await dbSave(k);
-    EDIT = null; RED = false; TED = null; render();
+    EDIT = null; RED = null; TED = null; render();
   } catch (err) { alert("Не получилось загрузить: " + err.message); }
 };
 window.addEventListener("beforeunload", e => { if (EDIT || RED || TED) { e.preventDefault(); e.returnValue = ""; } });
