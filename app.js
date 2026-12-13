@@ -461,6 +461,9 @@ function scope() { const ts = trades(); if (BP === "all") return ts; const s = D
 const rowsOf = (m, order) => [...m].map(([k, v]) => { const s = stats(v); return { label: k, pnl: s.pnl, n: s.n, wr: s.wr }; })
   .sort(order || ((a, b) => b.pnl - a.pnl));
 const HOLD = [[60, "до 1 мин"], [300, "1–5 мин"], [900, "5–15 мин"], [3600, "15–60 мин"], [14400, "1–4 ч"], [Infinity, "больше 4 ч"]];
+const COINS_MIN = 5, COINS_MAX = 20, COPEN = { best: false, worst: false }; // списки монет: 5 строк, по кнопке — до 20
+const coinList = (k, rows) => hbars(rows.slice(0, COPEN[k] ? COINS_MAX : COINS_MIN)) + (rows.length > COINS_MIN
+  ? `<button class="btn sm" data-copen="${k}" aria-expanded="${COPEN[k]}" style="margin-top:10px">${COPEN[k] ? "Свернуть ▲" : `Показать ещё ${Math.min(rows.length, COINS_MAX) - COINS_MIN} ▼`}</button>` : "");
 TABS.breakdown = () => {
   const ts = scope();
   const coins = rowsOf(groupBy(ts, t => t.sym.replace("USDT", ""))).filter(r => r.n >= BMIN);
@@ -474,12 +477,13 @@ TABS.breakdown = () => {
   const dRows = ["1–5", "6–10", "11–20", "21–40", "больше 40"].filter(k => dm.has(k)).map(k => { const o = dm.get(k); return { label: `${k} сд/день`, pnl: o.pnl / o.days, n: o.days, wr: o.w / o.n }; });
   return `<div class="bar"><div class="seg" id="bp">${[["30", "30 дней"], ["90", "90 дней"], ["all", "Всё время"]].map(([k, l]) => `<button data-v="${k}" class="${BP === k ? "on" : ""}">${l}</button>`).join("")}</div>
     <label class="muted">Монеты от <select class="inp" id="bmin">${[1, 3, 5, 10, 20].map(v => `<option ${v === BMIN ? "selected" : ""}>${v}</option>`).join("")}</select> сделок</label></div>
-    <div class="grid cols2"><div class="card"><h3>Лучшие монеты</h3>${hbars(coins.slice(0, 12))}</div><div class="card"><h3>Худшие монеты</h3>${hbars(coins.slice().reverse().slice(0, 12).filter(r => r.pnl < 0))}</div>
+    <div class="grid cols2"><div class="card"><h3>Лучшие монеты</h3>${coinList("best", coins.filter(r => r.pnl > 0))}</div><div class="card"><h3>Худшие монеты</h3>${coinList("worst", coins.filter(r => r.pnl < 0).reverse())}</div>
     <div class="card"><h3>Час входа</h3>${hbars(hours)}</div><div class="card"><h3>День недели</h3>${hbars(days)}<h3 style="margin-top:16px">Сколько держал сделку</h3>${hbars(hold)}</div>
     <div class="card"><h3>Сколько сделок за день → средний итог дня</h3>${hbars(dRows).replace(/сд ·/g, "дн ·")}</div>
     <div class="card"><h3>Лонг и шорт</h3>${hbars(rowsOf(groupBy(ts, t => t.side === "long" ? "Лонг" : "Шорт")))}</div></div>`;
 };
 TABS.breakdown_after = () => {
+  document.querySelectorAll("[data-copen]").forEach(b => b.onclick = () => { COPEN[b.dataset.copen] = !COPEN[b.dataset.copen]; render(); });
   $("#bp").onclick = e => { const b = e.target.closest("button"); if (!b) return; BP = b.dataset.v; store.set("bp", BP); render(); };
   $("#bmin").onchange = e => { BMIN = +e.target.value; store.set("bmin", BMIN); render(); };
 };
