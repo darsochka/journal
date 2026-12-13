@@ -1,1 +1,1 @@
-window.META = {"synced_at":1797156005530,"balance":98.5419069,"trades":18,"sanya":0,"open_positions":[{"sym":"POWERUSDT","side":"long","open":1797155210650,"qty":775.0}],"history_from":1797006972125,"start_from":"2026-12-11T19:27","reset_id":"2026-12-08T20:20"};
+window.META = {"synced_at":1797159606250,"balance":103.08146175,"trades":20,"sanya":0,"open_positions":[],"history_from":1797006972125,"start_from":"2026-12-11T19:27","reset_id":"2026-12-08T20:20"};
