@@ -264,7 +264,7 @@ function shift(p, a, k) {
 }
 function monthPicker() { // список месяцев: от первой сделки (или старта журнала) до текущего, с итогом месяца
   const now = new Date(), cur = new Date(ANCHOR), ts = trades();
-  const first = new Date(Math.min(ts.length ? ts[0].close : Date.now(), META.start_from ? new Date(META.start_from + "T00:00").getTime() : Date.now()));
+  const first = new Date(Math.min(ts.length ? ts[0].close : Date.now(), META.start_from ? new Date(META.start_from.slice(0, 10) + "T00:00").getTime() : Date.now()));
   const byM = groupBy(ts, t => { const d = new Date(t.close); return d.getFullYear() * 12 + d.getMonth(); });
   const opts = [];
   for (let k = now.getFullYear() * 12 + now.getMonth(); k >= first.getFullYear() * 12 + first.getMonth(); k--) {
