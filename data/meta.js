@@ -1,1 +1,1 @@
-window.META = {"synced_at":1797274804523,"balance":119.72938472,"trades":27,"sanya":0,"open_positions":[],"history_from":1797006972125,"start_from":"2026-12-11T19:27","reset_id":"2026-12-08T20:20"};
+window.META = {"synced_at":1797278404479,"balance":119.65549288,"trades":27,"sanya":0,"open_positions":[{"sym":"EDENUSDT","side":"long","open":1797277514224,"qty":606.0}],"history_from":1797006972125,"start_from":"2026-12-11T19:27","reset_id":"2026-12-08T20:20"};
