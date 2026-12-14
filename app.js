@@ -159,6 +159,8 @@ function stats(ts) {
   return { n: ts.length, wins: w.length, losses: l.length, pnl, gw, gl,
     wr: ts.length ? w.length / ts.length : null, avgW, avgL, payoff: avgL ? avgW / avgL : null,
     pf: gl ? gw / gl : (gw ? Infinity : null), exp: ts.length ? pnl / ts.length : null, dd, maxLs,
+    // оборот, как считает биржа: сумма цена × количество по всем исполнениям (и вход, и выход)
+    vol: ts.reduce((s, t) => s + (t.fl && t.fl.length ? t.fl.reduce((a, f) => a + f[2] * f[3], 0) : 2 * (t.value || 0)), 0),
     fees: ts.reduce((s, t) => s + (t.fees || 0) + (t.funding || 0), 0),
     best: ts.reduce((b, t) => !b || t.pnl > b.pnl ? t : b, null), worst: ts.reduce((b, t) => !b || t.pnl < b.pnl ? t : b, null),
     avgDur: ts.length ? ts.reduce((s, t) => s + t.dur, 0) / ts.length : 0 };
@@ -222,7 +224,7 @@ function kpis(s) {
     ${k("Винрейт", pct(s.wr))}
     ${k("Средняя прибыль / убыток", `${money(s.avgW, false)} / ${money(s.avgL, false)}`, `соотношение ${num(s.payoff)}`)}
     ${k("Профит-фактор", s.pf === Infinity ? "∞" : num(s.pf), "прибыль ÷ убыток")}
-    ${k("Макс. просадка", money(s.dd), `серия минусов до ${s.maxLs}`, s.dd < 0 ? "neg" : "")}
+    ${k("Объём торгов, USDT", money(s.vol, false), "входы + выходы")}
     ${k("Средняя длительность", dur(Math.round(s.avgDur)))}
   </div>`;
 }
