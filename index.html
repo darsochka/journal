@@ -24,9 +24,11 @@
   <button data-tab="psych">Психология</button>
   <button data-tab="thoughts">Мысли</button>
 </nav>
+<div id="sync-warn" role="status" hidden></div>
 <main id="view"></main>
 <footer class="foot">
-  <div class="bk">Сетапы, психология и мысли хранятся в этом браузере.
+  <div class="bk"><span id="sync-state"></span>
+    <button class="btn sm" id="key-btn">Подключить устройство</button>
     <button class="btn sm" id="bk-save">Сохранить копию в файл</button>
     <label class="btn sm">Загрузить копию<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
   Данные: Bybit (USDT-фьючерсы), ключ только для чтения. Время — по часовому поясу этого устройства.
@@ -34,6 +36,7 @@
 <script src="data/meta.js"></script>
 <script src="data/trades.js"></script>
 <script src="chart.js"></script>
+<script src="sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
