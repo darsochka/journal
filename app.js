@@ -11,36 +11,98 @@ const store = {
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ------------------------------------------------------------------ мои записи: анализ, сетапы, правила (+ фото)
-// Хранятся в IndexedDB этого браузера. Резервная копия — файл JSON (кнопки внизу страницы).
+// Общие для всех устройств: лежат на GitHub (sync.js), копия — в IndexedDB этого браузера. Резервная копия — файл JSON (кнопки внизу).
 const DB = { data: { notes: [], setups: [], rules: null, tags: {}, psych: "", psy: [], thoughts: [] }, ok: false, h: null }; // tags: id сделки → id сетапа
 const setupOf = t => { const id = DB.data.tags[t.id]; return id && DB.data.setups.some(s => s.id === id) ? id : ""; };
 const setupSelect = t => { const cur = setupOf(t);
-  return `<select class="stag ${cur ? "on" : ""}" data-tag="${t.id}" aria-label="Сетап сделки"><option value="">— сетап</option>${DB.data.setups.map(s => `<option value="${s.id}" ${s.id === cur ? "selected" : ""}>${esc(s.name)}</option>`).join("")}<option value="__new">+ новый сетап…</option></select>`; };
+  return `<select class="stag ${cur ? "on" : ""}" ${canEdit() ? "" : "disabled"} data-tag="${esc(t.id)}" aria-label="Сетап сделки"><option value="">— сетап</option>${DB.data.setups.map(s => `<option value="${s.id}" ${s.id === cur ? "selected" : ""}>${esc(s.name)}</option>`).join("")}<option value="__new">+ новый сетап…</option></select>`; };
 function idb() {
   if (DB.h) return Promise.resolve(DB.h);
   return new Promise((res, rej) => { const r = indexedDB.open("trading_journal", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(DB.h = r.result); r.onerror = () => rej(r.error); });
 }
+const idbGet = async k => { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
+const idbPut = async (k, v) => { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); };
+let BASE = null, VIEW = false; // BASE — последняя общая версия; VIEW — только просмотр (нет ключа и нет своих записей)
+const canEdit = () => !VIEW;
 async function dbLoad() {
   try {
-    const db = await idb();
-    for (const k of Object.keys(DB.data)) {
-      const v = await new Promise((res, rej) => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-      if (v !== undefined) DB.data[k] = v;
-    }
+    for (const k of Object.keys(DB.data)) { const v = await idbGet(k); if (v !== undefined) DB.data[k] = v; }
     DB.ok = true;
     // старый единый текст психологии → первый раздел «Общее»
     if (!(DB.data.psy || []).length && (DB.data.psych || "").trim()) {
-      DB.data.psy = [{ id: uid(), t: Date.now(), title: "Общее", text: DB.data.psych }]; await dbSave("psy"); }
+      DB.data.psy = [{ id: "psych-old", t: Date.now(), title: "Общее", text: DB.data.psych }]; DB.data.psych = ""; await idbPut("psy", DB.data.psy); await idbPut("psych", ""); }
+    BASE = await idbGet("base") || null;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   } catch { DB.ok = false; }
 }
-async function dbSave(k) {
-  try {
-    const db = await idb();
-    await new Promise((res, rej) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(DB.data[k], k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
-  } catch (e) { alert("Не удалось сохранить запись в браузере: " + (e && e.message || e)); }
+async function dbSave(k) { // сначала в этот браузер (не пропадёт без интернета), затем на GitHub
+  if (!canEdit()) return;
+  try { await idbPut(k, DB.data[k]); }
+  catch (e) { if (!GH.key) alert("Не удалось сохранить запись в браузере: " + (e && e.message || e)); }
+  if (GH.key) { PENDING = true; syncUi(); clearTimeout(dbSave.t); dbSave.t = setTimeout(sync, 1500); }
 }
+const clone = x => JSON.parse(JSON.stringify(x)), isData = p => p.startsWith("data:");
+let PENDING = false, SYNC_ERR = "", SYNC_AT = 0, SYNCING = null, NEED_RENDER = false;
+const sync = () => SYNCING || (SYNCING = doSync().finally(() => { SYNCING = null; syncUi(); if (PENDING && !SYNC_ERR) { clearTimeout(dbSave.t); dbSave.t = setTimeout(sync, 1500); } }));
+async function doSync() {
+  if (!GH.key) return;
+  try {
+    for (const k of ["setups", "notes"]) for (const x of DB.data[k]) for (let i = 0; i < (x.photos || []).length; i++) if (isData(x.photos[i])) {
+      const src = x.photos[i], id = uid(); await GH.putPhoto(id, src); PHC[id] = src; if (x.photos[i] === src) x.photos[i] = id; await idbPut(k, DB.data[k]); }
+    let mine, next;
+    for (let n = 0; ; n++) {
+      mine = clone(GH.norm(DB.data)); PENDING = false;
+      const r = await GH.read(); next = GH.merge(BASE, mine, r.data);
+      if (JSON.stringify(next) === JSON.stringify(r.data)) break;
+      try { await GH.write(next, r.sha); break; }
+      catch (e) { if ((e.status !== 409 && e.status !== 422) || n >= 5) throw e; await new Promise(f => setTimeout(f, 400 * (n + 1))); } // другое устройство успело раньше
+    }
+    const before = JSON.stringify(GH.norm(DB.data));
+    Object.assign(DB.data, GH.merge(mine, GH.norm(DB.data), next)); BASE = clone(next); // плюс то, что изменилось, пока отправляли
+    for (const k of GH.KINDS) await idbPut(k, DB.data[k]); await idbPut("base", BASE);
+    SYNC_ERR = ""; SYNC_AT = Date.now();
+    if (before !== JSON.stringify(GH.norm(DB.data))) NEED_RENDER = true;
+  } catch (e) { PENDING = true; SYNC_ERR = e.status === undefined ? "ошибка: " + e.message : e.message; }
+  if (NEED_RENDER && !busy()) { NEED_RENDER = false; render(); }
+}
+function busy() { const a = document.activeElement; return !!(EDIT || RED || TED || TM || ($("#th-new") && $("#th-new").value.trim()) || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))); }
+function syncUi() {
+  document.body.classList.toggle("guest", !canEdit());
+  const t = $("#sync-state"), w = $("#sync-warn"), b = $("#key-btn"); if (!t) return;
+  t.textContent = !GH.key ? (VIEW ? "Режим просмотра." : "Записи хранятся только на этом устройстве.") : SYNC_ERR ? `Ещё не отправлено: ${SYNC_ERR}.`
+    : PENDING || SYNCING ? "Отправляю записи…" : `Записи общие для всех устройств${SYNC_AT ? `, обновлено в ${fTime(SYNC_AT)}` : ""}.`;
+  b.textContent = GH.key ? "Отключить устройство" : "Подключить устройство";
+  const bad = /ключ|отказал/.test(SYNC_ERR);
+  w.hidden = !(!GH.key && !VIEW) && !(GH.key && SYNC_ERR);
+  w.innerHTML = !GH.key ? `Записи видны только на этом устройстве. <button class="btn sm" data-key>Подключить</button>`
+    : `Записи сохранены здесь, но ещё не отправлены: ${esc(SYNC_ERR)}. ${bad ? `<button class="btn sm" data-key>Ввести новый ключ</button>` : "Пробую ещё раз сам."}`;
+  w.querySelectorAll("[data-key]").forEach(x => x.onclick = keyDialog);
+}
+function keyDialog() {
+  const d = document.createElement("div"); d.className = "keydlg"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true");
+  d.innerHTML = `<form class="card" autocomplete="off"><h3>Подключить устройство</h3><p class="muted">Вставь ключ GitHub. Это нужно сделать один раз: после этого записи с этого устройства будут появляться на всех остальных.</p>
+    <div class="form"><label>Ключ<input type="password" id="key-i" autocomplete="off" placeholder="github_pat_…"></label></div><p class="neg" id="key-m" role="alert"></p>
+    <div class="bar"><button class="btn pri" type="submit">Подключить</button><button class="btn" type="button" id="key-x">Отмена</button></div></form>`;
+  document.body.appendChild(d); const i = d.querySelector("input"), m = d.querySelector("#key-m"), b = d.querySelector("[type=submit]"); i.focus();
+  d.querySelector("#key-x").onclick = () => d.remove();
+  d.querySelector("form").onsubmit = async e => {
+    e.preventDefault(); const k = i.value.trim(); if (!k || b.disabled) return; b.disabled = true; m.textContent = "Проверяю…";
+    try {
+      await GH.check(k);
+      if (!BASE) await idbPut("backup_before_sync", clone(DB.data)).catch(() => {});
+      if (VIEW) Object.assign(DB.data, GH.empty()); // чужие записи были только для просмотра
+      GH.setKey(k); VIEW = false; PENDING = true; SYNC_ERR = ""; d.remove(); await sync(); NEED_RENDER = false; render(); syncUi();
+    } catch (err) { m.textContent = err.status === 403 || err.status === 404 ? "У ключа нет права записи в репозиторий journal (Contents: Read and write)." : "Не получилось: " + err.message + "."; b.disabled = false; }
+  };
+}
+
+// фото лежат на GitHub отдельными файлами, в записи — только их номера
+const PHC = {}, BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+const phSrc = p => isData(p) ? `src="${esc(p)}"` : PHC[p] ? `src="${PHC[p]}"` : `src="${BLANK}" data-ph="${esc(p)}"`;
+const phLoad = async id => PHC[id] || (PHC[id] = await GH.getPhoto(id));
+function hydrate() { document.querySelectorAll("img[data-ph]").forEach(i => { const id = i.dataset.ph; i.removeAttribute("data-ph");
+  phLoad(id).then(src => { i.src = src; }).catch(() => { i.alt = "Фото не загрузилось"; }); }); }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function readPhoto(file, max = 1600) { // сжимаем: длинная сторона ≤ 1600 px, JPEG
   return new Promise(res => { const fr = new FileReader(); fr.onload = () => { const img = new Image();
@@ -49,7 +111,7 @@ function readPhoto(file, max = 1600) { // сжимаем: длинная сто�
       res(c.toDataURL("image/jpeg", .85)); };
     img.onerror = () => res(null); img.src = fr.result; }; fr.onerror = () => res(null); fr.readAsDataURL(file); });
 }
-const gallery = (ph = []) => ph.length ? `<div class="gallery">${ph.map((p, i) => `<img src="${p}" alt="Фото ${i + 1}" data-zoom="${i}" loading="lazy">`).join("")}</div>` : "";
+const gallery = (ph = []) => ph.length ? `<div class="gallery">${ph.map((p, i) => `<img ${phSrc(p)} alt="Фото ${i + 1}" data-zoom="${i}">`).join("")}</div>` : "";
 function lightbox(src) {
   const d = document.createElement("div"); d.className = "lightbox"; d.innerHTML = `<img src="${src}" alt="">`;
   d.onclick = () => d.remove(); document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { d.remove(); document.removeEventListener("keydown", k); } });
@@ -76,7 +138,7 @@ function formHtml(kind) {
     : `<label>${l}<input type="${t}" data-f="${k}" value="${esc(it[k])}"></label>`;
   return `<div class="card editor" id="ed-form"><h3>${EDIT.isNew ? "Новая запись" : "Изменить"} · ${FORMS[kind].title.toLowerCase()}</h3>
     <div class="form">${FORMS[kind].fields.map(fld).join("")}</div>
-    <div class="photos-ed">${(it.photos || []).map((p, i) => `<div class="ph"><img src="${p}" alt="Фото ${i + 1}" data-zoom="${i}"><button data-rm="${i}" aria-label="Убрать фото">×</button></div>`).join("")}
+    <div class="photos-ed">${(it.photos || []).map((p, i) => `<div class="ph"><img ${phSrc(p)} alt="Фото ${i + 1}" data-zoom="${i}"><button data-rm="${i}" aria-label="Убрать фото">×</button></div>`).join("")}
       <label class="add-ph">+ фото<input type="file" accept="image/*" multiple id="ed-file" hidden></label></div>
     <p class="muted hint">Скриншот можно вставить сразу: Ctrl+V.</p>
     <div class="bar"><button class="btn pri" id="ed-save">Сохранить</button><button class="btn" id="ed-cancel">Отмена</button></div></div>`;
@@ -242,7 +304,7 @@ function render() {
     v.innerHTML = `<div class="card empty">${META.start_from ? `Журнал ведётся с ${fDay(META.start_from)}. Сделок с этой даты пока нет — они появятся сами (обновление каждый час).`
       : `Сделок пока нет. Запусти <b>journal\\sync.bat</b>, чтобы загрузить их с Bybit.`}</div>`; return; }
   v.innerHTML = (TABS[TAB] || TABS.stats)();
-  (TABS[TAB + "_after"] || (() => {}))();
+  (TABS[TAB + "_after"] || (() => {}))(); hydrate();
 }
 
 // ---- Статистика
@@ -573,7 +635,7 @@ TABS.psych = () => {
       <textarea id="pe-text" rows="20">${esc(RED.item.text)}</textarea></label></div>
       <div class="bar" style="margin-top:12px"><button class="btn pri" id="pe-save">Сохранить</button><button class="btn" id="pe-cancel">Отмена</button><span class="grow"></span><button class="btn sm" id="pe-q" title="Добавить в конец текста вопросы, на которые стоит ответить">+ вопросы-подсказки</button></div></div>` : "";
   const pre = Object.keys(PSY_PRESETS).filter(k => !have.has(k.toLowerCase()));
-  const presets = pre.length && !RED ? `<div class="card"><h3>${S.length ? "Добавить ещё раздел" : "С чего начать"}</h3>
+  const presets = canEdit() && pre.length && !RED ? `<div class="card"><h3>${S.length ? "Добавить ещё раздел" : "С чего начать"}</h3>
     ${S.length ? "" : `<p class="muted">Раздел — это одна проблема, с которой ты работаешь. Нажми на готовый: в нём уже будут вопросы, на которые нужно ответить своими словами. Или создай свой через «+ Новый раздел».</p>`}
     <div class="chips">${pre.map(k => `<button class="btn sm" data-psy-pre="${esc(k)}">+ ${esc(k)}</button>`).join("")}</div></div>` : "";
   const toc = S.length > 1 ? `<div class="chips toc">${S.map(s => `<a class="btn sm" href="#psy-${s.id}" data-psy-go="${s.id}">${esc(s.title || "Без названия")}</a>`).join("")}</div>` : "";
@@ -617,7 +679,7 @@ TABS.thoughts = () => {
     : `<div class="card thought"><div class="item-h"><span class="badge th-date">${fStamp(x.t)}</span>
       <span class="acts"><button class="btn sm" data-th-ed="${x.id}">Изменить</button><button class="btn sm" data-th-del="${x.id}">Удалить</button></span></div>
       <div class="note-body">${md(x.text)}</div>${x.edited ? `<div class="muted hint">изменено ${fStamp(x.edited)}</div>` : ""}</div>`;
-  return `<div class="narrow">${noStore()}<div class="card"><h3>Новая мысль</h3><div class="form"><textarea id="th-new" rows="4" placeholder="Что сейчас в голове? Дата и время сохранятся сами."></textarea></div>
+  return `<div class="narrow">${noStore()}<div class="card own"><h3>Новая мысль</h3><div class="form"><textarea id="th-new" rows="4" placeholder="Что сейчас в голове? Дата и время сохранятся сами."></textarea></div>
       <div class="bar" style="margin-top:8px"><button class="btn pri" id="th-add">Добавить</button><span class="muted hint">Ctrl+Enter — добавить</span></div></div>
     ${th.length ? th.map(item).join("") : `<div class="card empty">Мыслей пока нет.</div>`}</div>`;
 };
@@ -649,30 +711,45 @@ $("#tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return
   TAB = b.dataset.tab; store.set("tab", TAB); history.replaceState(null, "", "#" + TAB); render(); window.scrollTo(0, 0); };
 $("#sync-info").textContent = META.synced_at ? `обновлено ${fDT(META.synced_at)} · ${ALL.length} сделок${META.start_from ? ` с ${fDay(META.start_from)}` : ""} · баланс ${num(META.balance)} USDT` : "данные ещё не загружены";
 
-// резервная копия моих записей (анализ, сетапы, правила, фото) в файл и обратно
-$("#bk-save").onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: "trading_journal", v: 1, saved: new Date().toISOString(), data: DB.data })], { type: "application/json" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `журнал-записи-${dayKey(Date.now())}.json`;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+// резервная копия моих записей (вместе с фото) в файл и обратно
+$("#bk-save").onclick = async () => {
+  try {
+    const d = clone(DB.data);
+    for (const x of [...d.setups, ...d.notes]) for (let i = 0; i < (x.photos || []).length; i++) if (!isData(x.photos[i])) x.photos[i] = await phLoad(x.photos[i]);
+    const blob = new Blob([JSON.stringify({ app: "trading_journal", v: 2, saved: new Date().toISOString(), data: d })], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `журнал-записи-${dayKey(Date.now())}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { alert("Не получилось собрать копию: " + e.message); }
 };
+// загрузка копии ДОБАВЛЯЕТ недостающие записи к уже имеющимся (одинаковые не задваиваются)
 $("#bk-file").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
     const j = JSON.parse(await f.text());
     if (j.app !== "trading_journal" || !j.data) throw new Error("это не копия журнала");
-    const d = j.data;
-    if (!confirm(`Загрузить копию от ${(j.saved || "").slice(0, 10)}? Записей: ${(d.notes || []).length}, сетапов: ${(d.setups || []).length}. Текущие записи в этом браузере заменятся.`)) return;
-    DB.data = { notes: d.notes || [], setups: d.setups || [], rules: d.rules || null, tags: d.tags || {}, psych: d.psych || "", psy: d.psy || [], thoughts: d.thoughts || [] };
-    if (!DB.data.psy.length && DB.data.psych.trim()) DB.data.psy = [{ id: uid(), t: Date.now(), title: "Общее", text: DB.data.psych }];
-    for (const k of Object.keys(DB.data)) await dbSave(k);
-    EDIT = null; RED = null; TED = null; render();
+    if (VIEW) { Object.assign(DB.data, GH.empty()); VIEW = false; }
+    const d = j.data, psy = (d.psy || []).length || !(d.psych || "").trim() ? d.psy || [] : [{ id: "psych-old", t: Date.now(), title: "Общее", text: d.psych }];
+    if (!confirm(`Добавить записи из копии от ${(j.saved || "").slice(0, 10)}? Сетапов: ${(d.setups || []).length}, разделов психологии: ${psy.length}, мыслей: ${(d.thoughts || []).length}. Записи, которые уже есть, останутся.`)) return;
+    const merge = (cur, add) => [...cur, ...add.filter(x => !cur.some(y => y.id === x.id))];
+    for (const k of ["notes", "setups", "thoughts"]) DB.data[k] = merge(DB.data[k], d[k] || []);
+    DB.data.psy = merge(DB.data.psy, psy); DB.data.tags = { ...(d.tags || {}), ...DB.data.tags };
+    EDIT = null; RED = null; TED = null;
+    for (const k of GH.KINDS) await dbSave(k);
+    render(); syncUi();
   } catch (err) { alert("Не получилось загрузить: " + err.message); }
 };
+$("#key-btn").onclick = () => { if (!GH.key) return keyDialog();
+  if (PENDING && !confirm("Последние записи ещё не отправлены, они останутся только на этом устройстве. Отключить?")) return;
+  if (!PENDING && !confirm("Отключить это устройство? Записи на GitHub останутся, но чтобы писать отсюда, ключ нужно будет ввести снова.")) return;
+  GH.setKey(null); SYNC_ERR = ""; syncUi(); };
+setInterval(() => { if (!document.hidden) sync(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+window.addEventListener("online", () => sync());
 window.addEventListener("beforeunload", e => { if (EDIT || RED || TED) { e.preventDefault(); e.returnValue = ""; } });
 // Сброс журнала по команде из journal/config.json (reset_id): записи, отметки сделок и правила стираются,
 // сетапы остаются. Перед очисткой всё копируется в IndexedDB под ключом backup_<reset_id>.
 async function applyReset() {
-  const id = META.reset_id; if (!id || !DB.ok || store.get("reset_done", null) === id) return;
+  const id = META.reset_id; if (!id || !DB.ok || BASE || GH.key || store.get("reset_done", null) === id) return; // общие записи сброс не трогает
   try {
     const db = await idb();
     await new Promise((res, rej) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(JSON.parse(JSON.stringify(DB.data)), "backup_" + id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
@@ -682,4 +759,11 @@ async function applyReset() {
     store.set("reset_done", id);
   } catch (e) { console.warn("reset failed", e); }
 }
-dbLoad().then(applyReset).then(render);
+async function start() {
+  await dbLoad(); await applyReset();
+  const own = GH.KINDS.some(k => Object.keys(DB.data[k] || {}).length);
+  VIEW = !GH.key && !own; render(); syncUi();
+  if (GH.key) await sync();
+  else if (VIEW) try { Object.assign(DB.data, (await GH.read()).data); if (VIEW) render(); } catch { /* нет связи — сделки всё равно видны */ }
+}
+start();
