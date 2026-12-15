@@ -171,3 +171,13 @@ body.noscroll { overflow: hidden; }
 th[data-ss] { cursor: pointer; user-select: none; white-space: nowrap; }
 th[data-ss]:hover { color: var(--acc); }
 .bk { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+
+/* ---- общие записи через GitHub */
+#sync-warn { background: var(--panel2); border-bottom: 1px solid var(--line); color: var(--warn); padding: 8px 16px; text-align: center; }
+#sync-warn[hidden] { display: none; }
+#sync-warn .btn { margin-left: 8px; }
+.keydlg { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; }
+.keydlg form { width: 100%; max-width: 420px; margin: 0; }
+.keydlg .bar { margin: 12px 0 0; }
+body.guest .acts, body.guest .own, body.guest #add-setup, body.guest #psy-add { display: none; }
+select.stag:disabled { opacity: 1; pointer-events: none; }
