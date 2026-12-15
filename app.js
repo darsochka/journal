@@ -378,11 +378,11 @@ TABS.journal = () => {
   JLIST = ts;
   const per = 50, pages = Math.max(1, Math.ceil(ts.length / per)); JF.page = Math.min(JF.page, pages - 1);
   const rows = ts.slice(JF.page * per, (JF.page + 1) * per).map(t => {
-    const main = `<tr data-id="${t.id}" style="cursor:pointer"><td>${fDT(t.close)}</td><td><button class="chart-btn" data-chart="${t.id}" title="Открыть график сделки" aria-label="График ${esc(t.sym)}">${CANDLE_ICON}</button><b>${esc(t.sym.replace("USDT", ""))}</b>${setupSelect(t)}</td>
+    const main = `<tr data-id="${t.id}" style="cursor:pointer"><td>${fDT(t.close)}</td><td><button class="chart-btn" data-chart="${t.id}" title="Открыть график сделки" aria-label="График ${esc(t.sym)}">${CANDLE_ICON}</button><b>${esc(t.sym.replace("USDT", ""))}</b></td><td class="su">${setupSelect(t)}</td>
       <td><span class="tag ${t.side}">${t.side === "long" ? "Лонг" : "Шорт"}</span></td><td class="n">${price(t.entry)}</td><td class="n">${price(t.exit)}</td>
       <td class="n">${num(t.value, 0)}</td><td class="n">${dur(t.dur)}</td><td class="n ${cls(t.move)}">${t.move == null ? "—" : num(t.move) + "%"}</td>
       <td class="n ${cls(t.pnl)}"><b>${money(t.pnl)}</b></td><td class="n ${cls(t.retPct)}">${pct(t.retPct, 2)}</td></tr>`;
-    const det = JF.open === t.id ? `<tr class="detail"><td colspan="10"><div class="dl">
+    const det = JF.open === t.id ? `<tr class="detail"><td colspan="11"><div class="dl">
       <div><span class="muted">Открыта</span><br>${fDT(t.open)}</div><div><span class="muted">Закрыта</span><br>${fDT(t.close)}</div>
       <div><span class="muted">Объём (макс.)</span><br>${num(t.qty, 4)} · ${num(t.value)} USDT</div><div><span class="muted">Плечо</span><br>${t.lev ? t.lev + "×" : "—"}</div>
       <div><span class="muted">Входов / выходов</span><br>${t.legsIn} / ${t.legsOut}</div><div><span class="muted">Комиссии / фандинг</span><br>${money(-t.fees)} / ${money(-t.funding)}</div>
@@ -396,8 +396,8 @@ TABS.journal = () => {
     <select id="jsu" aria-label="Сетап"><option value="">Любой сетап</option><option value="none" ${JF.setup === "none" ? "selected" : ""}>Без сетапа</option>${DB.data.setups.map(x => `<option value="${x.id}" ${JF.setup === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
     <input type="date" id="jf" value="${JF.from}" aria-label="С даты"><input type="date" id="jt" value="${JF.to}" aria-label="По дату"></div>
     <div class="bar"><span>${s.n} сделок · <b class="${cls(s.pnl)}">${money(s.pnl)} USDT</b> · винрейт ${pct(s.wr)}</span></div>
-    <div class="card tbl-wrap"><table><thead><tr>${th("close", "Закрыта")}${th("sym", "Монета")}${th("side", "Сторона")}${th("entry", "Вход", 1)}${th("exit", "Выход", 1)}
-    ${th("value", "Объём", 1)}${th("dur", "Время", 1)}${th("move", "Ход цены", 1)}${th("pnl", "PnL", 1)}${th("retPct", "% депо", 1)}</tr></thead><tbody>${rows || `<tr><td colspan="10" class="empty">Нет сделок</td></tr>`}</tbody></table>
+    <div class="card tbl-wrap"><table><thead><tr>${th("close", "Закрыта")}${th("sym", "Монета")}<th>Сетап</th>${th("side", "Сторона")}${th("entry", "Вход", 1)}${th("exit", "Выход", 1)}
+    ${th("value", "Объём", 1)}${th("dur", "Время", 1)}${th("move", "Ход цены", 1)}${th("pnl", "PnL", 1)}${th("retPct", "% депо", 1)}</tr></thead><tbody>${rows || `<tr><td colspan="11" class="empty">Нет сделок</td></tr>`}</tbody></table>
     <div class="pager"><button class="nav-btn" id="pp" ${JF.page ? "" : "disabled"}>‹</button><span>${JF.page + 1} / ${pages}</span><button class="nav-btn" id="pn" ${JF.page < pages - 1 ? "" : "disabled"}>›</button></div></div>`;
 };
 TABS.journal_after = () => {
