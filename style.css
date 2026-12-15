@@ -133,6 +133,7 @@ tbody tr:hover { background: var(--panel2); }
 .lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, .85); display: flex; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; padding: 16px; }
 .lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; }
 .stag { margin-left: 6px; background: var(--panel2); color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: 1px 4px; font-size: 12px; max-width: 150px; cursor: pointer; }
+td.su .stag { margin-left: 0; width: 210px; max-width: none; }
 .stag.on { color: var(--acc); border-style: solid; border-color: var(--acc); }
 .sstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 6px 0 12px; padding: 10px; background: var(--panel2); border-radius: 10px; }
 .sstats span { display: block; color: var(--muted); font-size: 12px; } .sstats b { font-size: 16px; } .sstats small { color: var(--muted); font-weight: 400; }
