@@ -1,1 +1,1 @@
-window.META = {"synced_at":1797703207207,"balance":62.24747406,"trades":86,"sanya":0,"open_positions":[{"sym":"RIVERUSDT","side":"long","open":1797684997420,"qty":230.3}],"history_from":1797006972125,"start_from":"2026-12-11T19:27","reset_id":"2026-12-08T20:20"};
+window.META = {"synced_at":1797706807402,"balance":63.5027797,"trades":87,"sanya":0,"open_positions":[],"history_from":1797006972125,"start_from":"2026-12-11T19:27","reset_id":"2026-12-08T20:20"};
