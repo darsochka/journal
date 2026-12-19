@@ -184,7 +184,7 @@ select.stag:disabled { opacity: 1; pointer-events: none; }
   --veil:linear-gradient(110deg,#fff1fad6,#ffe2ef2b 68%,#f8f2ff24);
 }
 body { --rail:204px; --gap:clamp(16px,2.4vw,48px); padding:22px var(--gap) 0; min-height:100vh; isolation:isolate; }
-.scene { position:fixed; inset:-40vh 0 0; z-index:-1; background:var(--veil),url(fuji.jpg) 32% center/cover no-repeat; }
+.scene { position:fixed; inset:0; z-index:-1; background:var(--veil),url(mist.png) center 38%/cover no-repeat; }
 .top,.status,.identity,.tabs button { display:flex; align-items:center; gap:12px; }
 .top { justify-content:space-between; }
 .identity { font-size:25px; font-weight:650; letter-spacing:-1px; color:white; text-shadow:0 1px 9px #0e132b99; }
@@ -232,8 +232,6 @@ option { background:var(--panel); color:var(--text); }
 .card .tbl-wrap { padding:0; background:none; border:none; border-radius:0; box-shadow:none; backdrop-filter:none; }
 .cal .d:not(.out) { border-radius:13px; }
 .foot { padding:14px; margin-block:18px; }
-.credit { margin-top:6px; }
-.credit a { color:inherit; }
 button:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
 @media(hover:hover) {
   .tabs button:not(.on):hover,.seg button:not(.on):hover,.nav-btn:hover,.icon-btn:hover { background:var(--hover); }
@@ -261,7 +259,7 @@ button:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
 }
 @media(max-width:720px) {
   body { --gap:12px; }
-  .scene { inset:-29vh 0 0; background-position:68% center; }
+  .scene { background-position:22% center; }
   .identity { font-size:21px; gap:6px; }
   .identity svg { width:30px; }
   .intro { color:white; text-shadow:0 1px 6px #000; }
@@ -305,5 +303,3 @@ button:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
   .intro { padding-block:40px 32px; }
   .details b { letter-spacing:-.02em; }
 }
-@media(min-width:721px) and (max-width:960px) { .scene { background-position:53% center; } }
-@media(max-height:540px) { .scene { inset:0; } }
