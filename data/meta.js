@@ -1,1 +1,1 @@
-window.META = {"synced_at":1797710403420,"balance":63.5027797,"trades":87,"sanya":0,"open_positions":[],"history_from":1797006972125,"start_from":"2026-12-11T19:27","reset_id":"2026-12-08T20:20"};
+window.META = {"synced_at":1797714003822,"balance":71.91800352,"trades":89,"sanya":0,"open_positions":[{"sym":"BTWUSDT","side":"long","open":1797711775170,"qty":60.0},{"sym":"INITUSDT","side":"long","open":1797713498885,"qty":862.0}],"history_from":1797006972125,"start_from":"2026-12-11T19:27","reset_id":"2026-12-08T20:20"};
