@@ -237,7 +237,7 @@ function groupBy(ts, keyFn) {
 // ------------------------------------------------------------------ графики (SVG)
 function lineChart(points, { h = 220, zero = true } = {}) {
   if (points.length < 2) return `<div class="empty">Мало данных для графика</div>`;
-  const W = 800, H = h, L = 54, R = 10, T = 12, B = 24;
+  const W = 540, H = h, L = 54, R = 10, T = 12, B = 24;
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
   let y0 = Math.min(...ys, zero ? 0 : Infinity), y1 = Math.max(...ys, zero ? 0 : -Infinity);
@@ -251,17 +251,17 @@ function lineChart(points, { h = 220, zero = true } = {}) {
   const area = `${d}L${X(x1)},${Y(Math.max(y0, Math.min(0, y1)))}L${X(x0)},${Y(Math.max(y0, Math.min(0, y1)))}Z`;
   const lbl = [x0, (x0 + x1) / 2, x1].map((x, i) => `<text x="${X(x)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${fDate(x)}</text>`).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Кривая результата">${gl.join("")}
-    <path d="${area}" fill="${col}" opacity=".10"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>${lbl}</svg>`;
+    <defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="${col}" stop-opacity=".04"/><stop offset="1" stop-color="${col}" stop-opacity=".36"/></linearGradient></defs><path d="${area}" fill="url(#wash)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>${lbl}</svg>`;
 }
 
 function barChart(items, { h = 200 } = {}) { // items: [label, value, title]
   if (!items.length) return `<div class="empty">Нет данных</div>`;
-  const W = 800, H = h, L = 54, R = 6, T = 10, B = 22;
+  const W = 540, H = h, L = 54, R = 6, T = 10, B = 22;
   const vals = items.map(i => i[1]);
   let y0 = Math.min(0, ...vals), y1 = Math.max(0, ...vals); if (y0 === y1) y1 = 1;
   const Y = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
   const bw = (W - L - R) / items.length;
-  const step = Math.ceil(items.length / 12);
+  const step = Math.ceil(items.length / 8);
   const bars = items.map((it, i) => { const y = Y(Math.max(0, it[1])), hgt = Math.max(1, Math.abs(Y(it[1]) - Y(0)));
     return `<rect x="${L + i * bw + bw * .12}" y="${y}" width="${Math.max(1, bw * .76)}" height="${hgt}" rx="2" fill="${it[1] >= 0 ? "var(--pos)" : "var(--neg)"}"><title>${esc(it[2] || it[0])}: ${money(it[1])}</title></rect>`
       + (i % step === 0 ? `<text x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(it[0])}</text>` : ""); }).join("");
@@ -283,7 +283,8 @@ function kpis(s) {
   return `<div class="grid kpis">
     ${k("Результат, USDT", money(s.pnl), `комиссии и фандинг ${money(-s.fees)}`, cls(s.pnl))}
     ${k("Сделок", s.n, `${s.wins} плюс · ${s.losses} минус`)}
-    ${k("Винрейт", pct(s.wr))}
+    <div class="kpi rate"><span>Винрейт</span><b>${pct(s.wr)}</b><i aria-hidden="true" style="--win:${(s.wr || 0)*100}%"></i></div>
+  </div><div class="details">
     ${k("Средняя прибыль / убыток", `${money(s.avgW, false)} / ${money(s.avgL, false)}`, `соотношение ${num(s.payoff)}`)}
     ${k("Профит-фактор", s.pf === Infinity ? "∞" : num(s.pf), "прибыль ÷ убыток")}
     ${k("Объём торгов, USDT", money(s.vol, false), "входы + выходы")}
@@ -300,6 +301,13 @@ function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === TAB));
   const v = $("#view");
   if (!TABS[TAB]) TAB = "stats"; // убранные вкладки (Анализ, Риск-менеджмент) → Статистика
+  const current = $("#tabs .on");
+  if (current) {
+    $("#page-title").textContent = current.textContent;
+    const nav = $("#tabs");
+    if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = current.offsetLeft - nav.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+    document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b === current ? "page" : "false"));
+  }
   if (!ALL.length && !["setups", "psych", "thoughts"].includes(TAB)) {
     v.innerHTML = `<div class="card empty">${META.start_from ? `Журнал ведётся с ${fDay(META.start_from)}. Сделок с этой даты пока нет — они появятся сами (обновление каждый час).`
       : `Сделок пока нет. Запусти <b>journal\\sync.bat</b>, чтобы загрузить их с Bybit.`}</div>`; return; }
@@ -702,6 +710,18 @@ TABS.thoughts_after = () => {
 };
 
 // ------------------------------------------------------------------ запуск
+const glass = $("#glass");
+glass.value = store.get("glass", 55);
+function applyGlass() {
+  document.documentElement.style.setProperty("--opacity", 1 - glass.valueAsNumber / 100);
+}
+applyGlass();
+glass.oninput = applyGlass;
+glass.onchange = () => store.set("glass", glass.valueAsNumber);
+const settings = $("#glass-settings");
+document.addEventListener("click", e => { if (!settings.contains(e.target)) settings.open = false; });
+settings.onkeydown = e => { if (e.key === "Escape") { settings.open = false; settings.querySelector("summary").focus(); } };
+
 function applyTheme(t) { document.documentElement.dataset.theme = t; }
 applyTheme(store.get("theme", "dark"));
 $("#theme-btn").onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; store.set("theme", t); applyTheme(t); };
