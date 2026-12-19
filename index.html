@@ -4,26 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Торговый журнал</title>
+<title>ka4ok · Торговый журнал</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310151f'/%3E%3Cpath d='M6 22l6-7 5 4 9-10' stroke='%2334d399' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=mist">
 </head>
 <body>
+<div class="scene" aria-hidden="true"></div>
 <header class="top">
-  <div class="brand"><span class="logo"></span><div><b>Торговый журнал</b><small id="sync-info">—</small></div></div>
-  <div class="top-ctl">
-    <button class="icon-btn" id="theme-btn" title="Тема" aria-label="Сменить тему">◐</button>
-  </div>
+  <div class="identity"><svg viewBox="-25 -25 50 50" aria-hidden="true"><path transform="rotate(0)" fill="currentColor" d="M0 -3C-6 -6 -11 -15 -3 -23L0 -19L3 -23C11 -15 6 -6 0 -3"/><path transform="rotate(72)" fill="currentColor" d="M0 -3C-6 -6 -11 -15 -3 -23L0 -19L3 -23C11 -15 6 -6 0 -3"/><path transform="rotate(144)" fill="currentColor" d="M0 -3C-6 -6 -11 -15 -3 -23L0 -19L3 -23C11 -15 6 -6 0 -3"/><path transform="rotate(216)" fill="currentColor" d="M0 -3C-6 -6 -11 -15 -3 -23L0 -19L3 -23C11 -15 6 -6 0 -3"/><path transform="rotate(288)" fill="currentColor" d="M0 -3C-6 -6 -11 -15 -3 -23L0 -19L3 -23C11 -15 6 -6 0 -3"/></svg>ka4ok</div>
+  <div class="status"><span>Bybit · USDT</span>
+    <details id="glass-settings">
+      <summary title="Прозрачность панелей" aria-label="Прозрачность панелей"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></summary>
+      <label>Прозрачность панелей<input id="glass" type="range" min="0" max="70" value="55"></label>
+    </details><button class="icon-btn" id="theme-btn" title="Сменить тему" aria-label="Сменить тему">◐</button></div>
 </header>
-<nav class="tabs" id="tabs">
-  <button data-tab="stats">Статистика</button>
-  <button data-tab="journal">Журнал</button>
-  <button data-tab="calendar">Календарь</button>
-  <button data-tab="breakdown">Монеты и время</button>
-  <button data-tab="setups">Сетапы</button>
-  <button data-tab="psych">Психология</button>
-  <button data-tab="thoughts">Мысли</button>
+<nav class="tabs" id="tabs" aria-label="Разделы">
+  <button data-tab="stats"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V12M10 20V5M16 20V9M22 20V2"/></svg>Статистика</button>
+  <button data-tab="journal"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3H20V21H5Q2 21 2 18V6Q2 3 5 3ZM3 17H20M7 3V17"/></svg>Журнал</button>
+  <button data-tab="calendar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M8 15H10"/></svg>Календарь</button>
+  <button data-tab="breakdown"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2A10 10 0 1 0 22 12H12ZM15 2V9H22Q21 4 15 2Z"/></svg>Монеты и время</button>
+  <button data-tab="setups"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3V9M6 17V21M3 9H9V17H3ZM17 3V6M17 13V21M14 6H20V13H14Z"/></svg>Сетапы</button>
+  <button data-tab="psych"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM2 12H7L10 7L14 17L17 12H22"/></svg>Психология</button>
+  <button data-tab="thoughts"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21L5 15L17 3Q19 1 21 3T21 7L9 19ZM15 5L19 9M5 15L9 19"/></svg>Мысли</button>
 </nav>
+<div class="intro"><h1 id="page-title">Статистика</h1><div id="sync-info"></div></div>
 <div id="sync-warn" role="status" hidden></div>
 <main id="view"></main>
 <footer class="foot">
@@ -37,6 +41,6 @@
 <script src="data/trades.js"></script>
 <script src="chart.js"></script>
 <script src="sync.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=fuji"></script>
 </body>
 </html>
