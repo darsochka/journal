@@ -310,7 +310,7 @@ function render() {
     document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b === current ? "page" : "false"));
   }
   if (!ALL.length && !["setups", "psych", "thoughts"].includes(TAB)) {
-    v.innerHTML = `<div class="card empty">${META.start_from ? `Журнал ведётся с ${fDay(META.start_from)}. Сделок с этой даты пока нет — они появятся сами (обновление каждые 10 минут).`
+    v.innerHTML = `<div class="card empty">${META.start_from ? `Журнал ведётся с ${fDay(META.start_from)}. После сброса закрытых сделок пока нет. Обновление каждые 10 минут.`
       : `Сделок пока нет. Запусти <b>journal\\sync.bat</b>, чтобы загрузить их с Bybit.`}</div>`; return; }
   v.innerHTML = (TABS[TAB] || TABS.stats)();
   (TABS[TAB + "_after"] || (() => {}))(); hydrate();
@@ -746,14 +746,15 @@ async function readSnapshot(file, name, version) {
 
 let updatingTrades = false;
 function busyWithTrade() {
-  return document.hidden || EDIT || RED || TED || TM || document.activeElement.matches("input,textarea,select,[contenteditable]");
+  return document.hidden || EDIT || RED || TED || TM || document.activeElement.matches("input:not([type=range]),textarea,[contenteditable]");
 }
 async function refreshTrades() {
   if (updatingTrades || busyWithTrade()) return;
   updatingTrades = true;
   try {
     const meta = await readSnapshot("meta", "META", Math.floor(Date.now() / 60000));
-    if (!(meta.synced_at > (META.synced_at || 0))) return;
+    if (!meta.synced_at || meta.synced_at < (META.synced_at || 0)) return;
+    if (meta.synced_at === META.synced_at && ALL.length === meta.trades) return;
     const rows = await readSnapshot("trades", "TRADES", meta.synced_at);
     if (!Array.isArray(rows) || rows.length !== meta.trades || busyWithTrade()) return;
     ALL = window.TRADES = rows.sort((a, b) => a.close - b.close);
@@ -770,6 +771,7 @@ async function refreshTrades() {
 if (location.protocol.startsWith("http")) {
   setInterval(refreshTrades, 60000);
   document.addEventListener("visibilitychange", refreshTrades);
+  window.addEventListener("pageshow", refreshTrades);
 }
 
 
