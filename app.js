@@ -1,7 +1,7 @@
 "use strict";
 /* Торговый журнал: всё считается в браузере из data/*.js. Без внешних библиотек. */
-const ALL = (window.TRADES || []).slice().sort((a, b) => a.close - b.close);
-const META = window.META || {};
+let ALL = (window.TRADES || []).slice().sort((a, b) => a.close - b.close);
+let META = window.META || {};
 const RULES = window.RULES || { rules: [], checklist: [] };
 const $ = (s, el = document) => el.querySelector(s);
 const store = {
@@ -200,7 +200,7 @@ const wd = ms => (new Date(ms).getDay() + 6) % 7;
 const trades = () => ALL; // фильтр «Все / Ручные / САНЯ» убран — САНЯ больше не используется
 
 // баланс до/после каждой сделки (восстановлен от текущего баланса; вводы и выводы не учтены)
-(function balances() {
+function balances() {
   let after = META.balance ?? null;
   for (let i = ALL.length - 1; i >= 0; i--) {
     const t = ALL[i];
@@ -208,7 +208,8 @@ const trades = () => ALL; // фильтр «Все / Ручные / САНЯ» �
     t.retPct = t.balBefore > 0 ? t.pnl / t.balBefore : null;
     if (after != null) after -= t.pnl;
   }
-})();
+}
+balances();
 
 function stats(ts) {
   const w = ts.filter(t => t.pnl > 0), l = ts.filter(t => t.pnl < 0);
@@ -309,7 +310,7 @@ function render() {
     document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b === current ? "page" : "false"));
   }
   if (!ALL.length && !["setups", "psych", "thoughts"].includes(TAB)) {
-    v.innerHTML = `<div class="card empty">${META.start_from ? `Журнал ведётся с ${fDay(META.start_from)}. Сделок с этой даты пока нет — они появятся сами (обновление каждый час).`
+    v.innerHTML = `<div class="card empty">${META.start_from ? `Журнал ведётся с ${fDay(META.start_from)}. Сделок с этой даты пока нет — они появятся сами (обновление каждые 10 минут).`
       : `Сделок пока нет. Запусти <b>journal\\sync.bat</b>, чтобы загрузить их с Bybit.`}</div>`; return; }
   v.innerHTML = (TABS[TAB] || TABS.stats)();
   (TABS[TAB + "_after"] || (() => {}))(); hydrate();
@@ -729,7 +730,48 @@ $("#tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return
   if ((EDIT || RED || TED) && b.dataset.tab !== TAB && !confirm("Есть несохранённая запись. Уйти без сохранения?")) return;
   if (b.dataset.tab !== TAB) { EDIT = null; RED = null; TED = null; }
   TAB = b.dataset.tab; store.set("tab", TAB); history.replaceState(null, "", "#" + TAB); render(); window.scrollTo(0, 0); };
-$("#sync-info").textContent = META.synced_at ? `обновлено ${fDT(META.synced_at)} · ${ALL.length} сделок${META.start_from ? ` с ${fDay(META.start_from)}` : ""} · баланс ${num(META.balance)} USDT` : "данные ещё не загружены";
+function showSyncInfo() {
+  $("#sync-info").textContent = META.synced_at ? `обновлено ${fDT(META.synced_at)} · ${ALL.length} сделок${META.start_from ? ` с ${fDay(META.start_from)}` : ""} · баланс ${num(META.balance)} USDT` : "данные ещё не загружены";
+}
+showSyncInfo();
+
+async function readSnapshot(file, name, version) {
+  const response = await fetch("data/" + file + ".js?v=" + version, {cache: "no-store"});
+  if (!response.ok) throw Error(file);
+  const text = (await response.text()).trim();
+  const prefix = "window." + name + " = ";
+  if (!text.startsWith(prefix)) throw Error(file);
+  return JSON.parse(text.slice(prefix.length).replace(/;$/, ""));
+}
+
+let updatingTrades = false;
+function busyWithTrade() {
+  return document.hidden || EDIT || RED || TED || TM || document.activeElement.matches("input,textarea,select,[contenteditable]");
+}
+async function refreshTrades() {
+  if (updatingTrades || busyWithTrade()) return;
+  updatingTrades = true;
+  try {
+    const meta = await readSnapshot("meta", "META", Math.floor(Date.now() / 60000));
+    if (!(meta.synced_at > (META.synced_at || 0))) return;
+    const rows = await readSnapshot("trades", "TRADES", meta.synced_at);
+    if (!Array.isArray(rows) || rows.length !== meta.trades || busyWithTrade()) return;
+    ALL = window.TRADES = rows.sort((a, b) => a.close - b.close);
+    META = window.META = meta;
+    balances();
+    showSyncInfo();
+    if (TAB !== "psych" && TAB !== "thoughts") render();
+  } catch (error) {
+    console.warn("Не удалось обновить сделки", error);
+  } finally {
+    updatingTrades = false;
+  }
+}
+if (location.protocol.startsWith("http")) {
+  setInterval(refreshTrades, 60000);
+  document.addEventListener("visibilitychange", refreshTrades);
+}
+
 
 // резервная копия моих записей (вместе с фото) в файл и обратно
 $("#bk-save").onclick = async () => {
