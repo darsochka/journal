@@ -1,1 +1,1 @@
-window.META = {"synced_at":1797947407131,"balance":96.28729463,"trades":45,"sanya":0,"open_positions":[{"sym":"HOMEUSDT","side":"long","open":1797947078344,"qty":49660.0}],"history_from":1797794716686,"start_from":"2026-12-20T22:30:30.078","reset_id":"2026-12-08T20:20"};
+window.META = {"synced_at":1797948006042,"balance":101.35137302,"trades":46,"sanya":0,"open_positions":[{"sym":"HOMEUSDT","side":"long","open":1797947996229,"qty":96380.0}],"history_from":1797794716686,"start_from":"2026-12-20T22:30:30.078","reset_id":"2026-12-08T20:20"};
