@@ -1,1 +1,1 @@
-window.META = {"synced_at":1798005606509,"balance":103.54440371,"trades":75,"sanya":0,"open_positions":[],"history_from":1797794716686,"start_from":"2026-12-20T22:30:30.078","reset_id":"2026-12-08T20:20"};
+window.META = {"synced_at":1798006206568,"balance":103.54440371,"trades":75,"sanya":0,"open_positions":[],"history_from":1797794716686,"start_from":"2026-12-20T22:30:30.078","reset_id":"2026-12-08T20:20"};
