@@ -2298,3 +2298,429 @@ input.player-name:not([type='range']) {
     top: 0;
   }
 }
+
+/* Training and game review */
+.goal {
+  display: grid;
+  grid-template-columns: minmax(116px, 42%) 1fr;
+  gap: 15px;
+  align-items: center;
+}
+.goal > div:first-child {
+  border-radius: 11px;
+  overflow: hidden;
+}
+.goal .stack {
+  gap: 7px;
+}
+.goal p,
+.goal small {
+  font-size: 0.87rem;
+  line-height: 1.45;
+}
+.goal-pad {
+  padding: 0 var(--pad) 18px;
+}
+.goal-pad .goal {
+  grid-template-columns: 1fr;
+}
+.goal-pad .goal > div:first-child {
+  width: min(100%, 305px);
+  margin: auto;
+}
+.forecast {
+  margin-bottom: 5px;
+  font-size: 0.81rem;
+}
+.move-note {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.move-note p {
+  font-size: 0.9rem;
+}
+.moves button,
+.moves span {
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.review-wrap {
+  scroll-margin: 12px;
+}
+.review-wrap .arena {
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.26fr) minmax(365px, 1fr);
+}
+.review-head {
+  min-height: 44px;
+  margin-bottom: 12px;
+  font-size: 0.96rem;
+  padding: 10px 15px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  backdrop-filter: blur(16px);
+}
+.review-head b:last-child {
+  flex: none;
+  color: var(--accent);
+}
+.review-wrap .panel {
+  gap: 13px;
+  padding: clamp(16px, 1.45vw, 22px);
+}
+.engine-strip .drop select {
+  padding-block: 8px;
+  font-size: 0.83rem;
+}
+.engine-strip small {
+  font-weight: 550;
+}
+.review-wrap .steps {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.review-wrap .steps .icon {
+  width: 39px;
+  height: 37px;
+}
+.review-wrap .btn {
+  padding: 10px 12px;
+  min-height: 43px;
+  font-size: 0.88rem;
+}
+.review-wrap .plot svg {
+  height: 76px;
+}
+.review-wrap .plot input {
+  margin: 0;
+}
+.review-wrap .plot {
+  display: grid;
+  gap: 6px;
+}
+.review-wrap p,
+.review-wrap .notice {
+  font-size: 0.96rem;
+  line-height: 1.49;
+}
+.summary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22% 22%;
+  gap: 3px;
+  align-items: center;
+  font-size: 0.91rem;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line);
+}
+.summary-row:first-child {
+  padding-bottom: 13px;
+}
+.summary-row:first-child b {
+  font-size: 1.1rem;
+}
+.summary-row button {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  min-height: 37px;
+  border-radius: 10px;
+}
+.summary-row button:not(:disabled) {
+  color: var(--accent);
+}
+.score-box {
+  display: grid;
+  gap: 5px;
+  text-align: center;
+}
+.score-box small {
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+.score-box strong {
+  font-size: 1.5rem;
+  letter-spacing: -0.05em;
+}
+.summary-row .dot {
+  width: 9px;
+  height: 9px;
+  margin: 0 2px;
+}
+.summary summary {
+  color: var(--accent);
+  font-size: 0.88rem;
+}
+.summary details p {
+  font-size: 0.88rem;
+}
+.brilliant {
+  --grade: #45e6d1;
+}
+.great {
+  --grade: #84baff;
+}
+.best {
+  --grade: #92dd94;
+}
+.good {
+  --grade: #a7c7af;
+}
+.inaccurate {
+  --grade: #ffda78;
+}
+.mistake {
+  --grade: #ffab67;
+}
+.blunder {
+  --grade: #ff8696;
+}
+.grade {
+  display: inline-grid;
+  place-items: center;
+  min-width: 27px;
+  height: 27px;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  font-size: 15px;
+  font-weight: 840;
+  flex: none;
+  border-radius: 50%;
+  background: var(--grade);
+  color: #17162a;
+  white-space: nowrap;
+  box-shadow: 0 1px 5px #14071b1f;
+}
+.sq > .grade {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: 0;
+  width: 5.25cqw;
+  height: 5.25cqw;
+  min-width: 0;
+  font-size: 3.1cqw;
+  box-shadow:
+    0 1px 4px #15063070,
+    0 0 0 1.5px #362b40;
+}
+.move-focus {
+  display: grid;
+  gap: 10px;
+  background: color-mix(in srgb, var(--grade, var(--accent)) 10%, transparent);
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--grade, var(--accent)) 34%, transparent);
+}
+.move-focus .grade {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+}
+.move-focus .row {
+  gap: 12px;
+}
+.move-focus h2 {
+  font-size: 1.21rem;
+}
+.move-focus small {
+  color: var(--soft);
+}
+.move-focus p {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.ledger {
+  position: relative;
+  max-height: 300px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.ledger button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 7px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.ledger button small {
+  min-width: 20px;
+  text-align: center;
+}
+.ledger .dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.ledger button[aria-current] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ledger .grade {
+  min-width: 23px;
+  height: 23px;
+  font-size: 0.81rem;
+}
+@media (hover: hover) {
+  .ledger button:hover,
+  .summary-row button:not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+@media (max-width: 860px) {
+  .review-wrap .arena {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .review-wrap .arena .toolbar {
+    padding-inline: 0;
+  }
+  .review-wrap .arena > .panel {
+    padding: 15px;
+    gap: 10px;
+  }
+  .review-head {
+    min-height: 38px;
+    margin-block: 0 9px;
+    font-size: 0.87rem;
+  }
+  .review-wrap .steps {
+    padding-bottom: 6px;
+  }
+  .review-wrap .btn {
+    font-size: 0.84rem;
+  }
+  .review-wrap .seg button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 540px) {
+  .goal {
+    grid-template-columns: 1fr;
+  }
+  .goal > div:first-child {
+    margin: auto;
+    width: min(100%, 310px);
+  }
+  .summary-row {
+    grid-template-columns: minmax(0, 1fr) 21% 21%;
+    font-size: 0.83rem;
+  }
+  .summary-row .row {
+    gap: 6px;
+  }
+  .score-box strong {
+    font-size: 1.22rem;
+  }
+  .score-box small {
+    font-size: 0.69rem;
+  }
+  .score-box .dot {
+    display: none;
+  }
+  .review-wrap .row.wrap .btn {
+    flex-basis: 125px;
+  }
+  .review-wrap .grade {
+    min-width: 24px;
+    height: 24px;
+  }
+  .review-wrap .sq > .grade {
+    min-width: 0;
+    height: 5.6cqw;
+    width: 5.6cqw;
+  }
+  .review-wrap .move-focus .grade {
+    height: 39px;
+    width: 39px;
+  }
+  .move-focus {
+    padding: 12px;
+  }
+  .move-focus h2 {
+    font-size: 1.06rem;
+  }
+  .review-wrap p {
+    font-size: 0.91rem;
+  }
+}
+
+.review-wrap .mobile-title {
+  display: none;
+}
+.evalbar {
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  background: #262335;
+  margin: 0 0 9px;
+  border-radius: 8px;
+}
+.evalbar span {
+  display: block;
+  background: #fff2ec;
+  height: 100%;
+  transition: width 150ms ease-out;
+}
+@media (min-width: 861px) {
+  .review-wrap .boardwrap {
+    max-width: calc(100svh - 155px);
+    margin: 0 auto;
+    width: 100%;
+  }
+}
+@media (max-width: 860px) {
+  .review-wrap.overview .boardwrap {
+    display: none;
+  }
+  .review-wrap .mobile-title {
+    display: flex;
+  }
+  .review-wrap .boardwrap {
+    max-width: min(100%, max(260px, 41svh));
+    width: 100%;
+    margin-inline: auto;
+  }
+  .review-wrap .boardwrap .review-head {
+    display: none;
+  }
+  .review-wrap .toolbar {
+    margin: 4px 0 0;
+  }
+  .review-wrap .toolbar button {
+    height: 35px;
+    width: 35px;
+  }
+  .review-wrap .engine-strip {
+    order: 3;
+  }
+  .review-wrap.detail .engine-strip {
+    order: 3;
+  }
+  .review-wrap.overview .engine-strip {
+    order: 0;
+  }
+  .review-wrap .arena {
+    gap: 7px;
+  }
+  .review-wrap .steps {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .review-wrap .steps .icon {
+    height: 34px;
+    width: 37px;
+  }
+  .review-wrap .move-focus {
+    gap: 6px;
+  }
+  .review-wrap .move-focus p {
+    padding-top: 6px;
+  }
+}
