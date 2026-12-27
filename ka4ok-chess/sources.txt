@@ -1,0 +1,43 @@
+ka4ok chess
+Материалы и лицензии
+
+Оригинальные русскоязычные уроки, тексты и интерфейс ka4ok chess.
+Иллюстрации для фона и тренировки созданы для проекта с помощью генератора изображений OpenAI.
+
+3 400 задач и 40 партий — Lichess Open Database, CC0 1.0.
+https://database.lichess.org/#puzzles
+https://database.lichess.org/#standard_games
+3 865 вариантов ECO — lichess-org/chess-openings, CC0 1.0.
+https://github.com/lichess-org/chess-openings
+https://creativecommons.org/publicdomain/zero/1.0/
+Выборка, группировка, формат и порядок показа изменены. В справочнике используются исходные названия.
+Архив содержит партии игроков и не гарантирует идеальной игры.
+
+Фигуры в формате SVG из lichess-org/lila под GPLv2+.
+Cburnett — Colin M. L. Burnett. Merida — Armando Hernandez Marroquin.
+Исходники фигур передаются без изменений, доступны в каталогах cburnett и merida.
+https://github.com/lichess-org/lila/blob/master/COPYING.md
+https://github.com/lichess-org/lila/tree/master/public/piece
+
+Движок Stockfish.js 19 Lite single-threaded, npm stockfish 19.0.2.
+Copyright Stockfish authors, Chess.com, LLC, Nathan Rugg и участники проекта. GPLv3.
+Неизменённый модуль WebAssembly и его загрузчик поставляются отдельно от приложения.
+Лицензия для движка и фигур находится в файле GPL-3.0.txt.
+Исходный код этой версии, сборочные сценарии и список авторов
+https://github.com/nmrugg/stockfish.js/tree/6ab3d63f7fe06d609b113f1caff2eac039542843
+https://github.com/nmrugg/stockfish.js/archive/6ab3d63f7fe06d609b113f1caff2eac039542843.zip
+https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2
+https://tests.stockfishchess.org/nns?network_name=nn-61e7af4bb97d
+
+chess.js 1.4.0 — BSD-2-Clause, см. LICENSE-chess.txt.
+https://github.com/jhlywa/chess.js
+Inter — Rasmus Andersson и авторы Inter, SIL Open Font License 1.1, см. OFL.txt.
+React и React DOM — MIT. Lucide — ISC и MIT. Тексты лицензий в licenses.txt.
+
+Импорт завершённых партий использует официальные публичные API.
+https://lichess.org/api#tag/Games/operation/apiGamesUser
+https://lichess.org/page/api-tips
+https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it
+ka4ok chess — независимый проект. Chess.com и Lichess не участвуют в разработке.
+Баллы задач и категории качества ходов рассчитываются внутри приложения.
+Их нельзя сравнивать с официальной точностью или рейтингом какой-либо площадки.
