@@ -46,8 +46,8 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-guide]')) openGuide();
 });
 const search=(hint)=>`<label class="search">${ico('search')}<input type="search" aria-label="${hint}" placeholder="${hint}"></label>`;
-const groups=['Внеоборотные активы','Производственные запасы','Затраты на производство','Готовая продукция и товары','Денежные средства','Расчёты','Капитал','Финансовые результаты','Забалансовые счета'];
-const group=n=>groups[n.length===3?8:[0,1,2,2,3,4,5,5,6,7][+n[0]]];
+const groups=['Внеоборотные активы','Производственные запасы','Затраты на производство','Готовая продукция и товары','Денежные средства','Расчёты','Капитал','Финансовые результаты'];
+const group=n=>groups[[0,1,2,2,3,4,5,5,6,7][+n[0]]];
 const guide=$('#guide');
 function openGuide(){
  guide.innerHTML=`<div class="line"><h2 id="guidetitle">Справочник счетов</h2><button class="round" aria-label="Закрыть">${ico('close')}</button></div>${search('Номер или название счёта')}<section></section><a class="source" href="${source}" target="_blank" rel="noopener">План счетов Минфина № 94н</a>`;
@@ -83,6 +83,23 @@ function shuffle(a){
 }
 const modes=['Смешанный','По номеру','По названию'];
 const codes=accounts.map(a=>a[0]);
+// Keep progress on valid questions when the chart of accounts changes.
+if(state.quiz){
+ const {deck,i,mode}=state.quiz;
+ const keep=q=>codes.includes(q.n);
+ const kept=deck.filter(keep);
+ if(!kept.length)start(mode);
+ else if(kept.length!==deck.length||kept.some(q=>q.options.some(n=>!codes.includes(n)))){
+  for(const q of kept){
+   const replacements=shuffle(codes.filter(n=>!q.options.includes(n)));
+   q.options=q.options.map(n=>codes.includes(n)?n:replacements.pop());
+   if(!q.options.includes(q.selected))delete q.selected;
+   if(q.answer&&!q.options.includes(q.answer))q.answer='skip';
+  }
+  state.quiz={mode,deck:kept,i:deck.slice(0,i).filter(keep).length};
+  save();
+ }
+}
 function start(mode=0,pool=codes){
  const deck=shuffle(pool).slice(0,10).map((n,i)=>{
  const byName=mode===2||mode===0&&i%2===1;
