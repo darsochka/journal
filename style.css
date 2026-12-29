@@ -303,3 +303,64 @@ button:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
   .intro { padding-block:40px 32px; }
   .details b { letter-spacing:-.02em; }
 }
+
+/* Терминал сделки */
+#tmodal {
+  --bg:#0e1729; --panel:#101b2e; --panel2:#1d2b40; --line:#28364c;
+  --text:#edf3fc; --muted:#a2aec3; --pos:#31d3a6; --neg:#ff5577; --acc:#72b6ff;
+  color:var(--text); color-scheme:dark; padding:0; background:var(--bg);
+  font:13px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+#tmodal .tm-box { max-width:none; border:none; border-radius:0; overflow:hidden; }
+.tm-head { gap:8px; padding:6px 12px; }
+.tm-head .seg,.tm-actions { display:flex; background:none; padding:0; border:0; gap:3px; }
+#tmodal button { border:0; background:none; color:var(--text); cursor:pointer; padding:5px 9px; border-radius:6px; min-height:30px; }
+#tmodal button:hover { background:#223249; }
+#tmodal button.on,#tm-tools button[aria-pressed=true] { background:#233e60; color:#91caff; }
+#tmodal button:disabled { opacity:.32; cursor:default; }
+#tmodal .nav-btn { font-size:18px; padding:0 9px; }
+.tm-actions { border-left:1px solid var(--line); padding-left:6px; }
+#tmodal .tm-actions [aria-pressed=false] { color:var(--muted); text-decoration:line-through; }
+#tmodal .tm-body { grid-template-columns:minmax(0,1fr) clamp(350px,27vw,540px); overflow:hidden; }
+.tm-stage { display:grid; grid-template-columns:46px minmax(0,1fr); min-height:0; grid-template-rows:minmax(0,1fr); }
+#tm-tools { display:flex; flex-direction:column; gap:2px; padding:5px; align-items:center; overflow:auto; scrollbar-width:thin; border-right:1px solid var(--line); }
+#tm-tools svg { width:19px; height:19px; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; fill:none; }
+#tm-tools button { display:grid; place-items:center; flex:0 0 34px; width:34px; padding:0; }
+#tm-tools button[data-tool=clear] { color:#ff8096; }
+#tm-tools input { width:30px; height:32px; flex:none; background:none; border:0; cursor:pointer; }
+#tmodal .tm-chart { min-width:0; min-height:0; height:auto; }
+.tc-canvas { position:absolute; inset:0; }
+#tmodal .tm-side { background:#101a2d; padding:18px 14px; overflow:auto; }
+.tm-kpis { gap:16px 10px; }
+.tm-kpis b { overflow-wrap:anywhere; }
+.tm-kpis span { margin-bottom:2px; }
+.tm-setup { padding:16px 0; border-block:1px solid var(--line); gap:12px; }
+.tm-notes label { display:block; font-weight:600; margin-top:12px; }
+.tm-notes textarea { display:block; resize:vertical; width:100%; min-height:54px; margin-top:6px; font-weight:400; border-radius:8px; padding:10px; background:var(--panel2); border:1px solid transparent; }
+.tm-notes textarea:focus { outline:1px solid var(--acc); }
+.tm-notes small { display:block; color:var(--muted); margin:6px 0 18px; }
+#tmodal .tbl-wrap { padding:0; background:none; border:none; border-radius:0; box-shadow:none; backdrop-filter:none; }
+.tm-fills th { cursor:default; }
+.tm-fills td,.tm-fills th { padding:8px 4px; font-size:11px; }
+#tmodal.wide .tm-body { grid-template-columns:minmax(0,1fr); }
+#tmodal.wide .tm-side { display:none; }
+@media(max-width:1000px) {
+  #tmodal .tm-body { grid-template-columns:minmax(0,1fr); grid-template-rows:max(52dvh,310px) auto; overflow:auto; }
+  #tmodal .tm-side { overflow:visible; border-top:1px solid var(--line); }
+  #tmodal.wide .tm-body { grid-template-rows:minmax(0,1fr); }
+  .tm-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .tm-head { gap:3px; padding:5px; }
+  #tm-tf { order:3; flex-wrap:nowrap; }
+  .tm-actions { order:4; }
+  .tm-hint { display:none; }
+  .tm-stage { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 46px; }
+  #tm-tools { grid-row:2; flex-direction:row; border-block:1px solid var(--line); }
+  #tmodal button { padding:4px 6px; }
+}
+@media(max-width:530px) {
+  #tm-tf { width:100%; }
+  .tm-actions { position:absolute; right:6px; top:38px; }
+  #tmodal .tm-actions button[aria-pressed] { display:none; }
+  #tmodal .tm-head { font-size:12px; }
+  .tm-kpis b { font-size:12px; }
+}
