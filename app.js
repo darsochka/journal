@@ -378,9 +378,9 @@ let JLIST = [], TM = null; // TM: {id, tf, chart}
 const CANDLE_ICON = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2v3M4 11v3M12 1v4M12 10v5" stroke="currentColor" stroke-width="1.4"/><rect x="2.3" y="5" width="3.4" height="6" rx=".6" fill="currentColor"/><rect x="10.3" y="5" width="3.4" height="5" rx=".6" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`;
 const TF_NAME = { 1: "1m", 5: "5m", 15: "15m", 60: "1h", 240: "4h" };
 function loadCandles(id) {
-  if (window.CANDLES && window.CANDLES[id]) return Promise.resolve(window.CANDLES[id]);
+  if (window.CANDLES?.[id] && loadCandles.versions?.[id] === META.synced_at) return Promise.resolve(window.CANDLES[id]);
   return new Promise(res => { const s = document.createElement("script"); s.src = `data/candles/${id}.js?v=${META.synced_at || 0}`;
-    s.onload = () => res((window.CANDLES || {})[id] || null); s.onerror = () => res(null); document.head.appendChild(s); });
+    s.onload = () => { (loadCandles.versions ??= {})[id] = META.synced_at; s.remove(); res(window.CANDLES?.[id] || null); }; s.onerror = () => { s.remove(); res(window.CANDLES?.[id] || null); }; document.head.appendChild(s); });
 }
 function pickTf(t, have) {
   const d = t.dur, want = d < 1800 ? 1 : d < 4 * 3600 ? 5 : d < 86400 ? 15 : d < 4 * 86400 ? 60 : 240;
@@ -396,6 +396,9 @@ function tradePanel(t) {
     ${k("Комиссии", money(-t.fees))}${k("Фандинг", money(-t.funding))}${k("В сделке", dur(t.dur))}
     ${k("Открыта", fDT(t.open))}${k("Закрыта", fDT(t.close))}${k("Входов / выходов", `${t.legsIn} / ${t.legsOut}`)}</div>
     <div class="tm-setup"><span class="muted">Сетап</span> ${setupSelect(t)}</div>
+    <div class="tm-notes"><label>Описание<textarea data-memo="entry" placeholder="Что происходило в сделке?"></textarea></label>
+    <label>Вывод<textarea data-memo="lesson" placeholder="Что стоит запомнить?"></textarea></label>
+    <small>Заметки и рисунки хранятся в этом браузере</small></div>
     <h3>Ордера <span class="muted">${fills.length}</span></h3>
     <div class="tbl-wrap"><table class="tm-fills"><thead><tr><th>Сторона</th><th>Время</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Сумма, $</th><th class="n">Комиссия</th></tr></thead><tbody>
     ${fills.map(f => `<tr><td class="${f.cls}">● ${f.kind}</td><td>${fTime(f.t)}:${pad(new Date(f.t).getSeconds())}</td><td class="n">${f.qty == null ? "" : num(f.qty, f.qty < 10 ? 3 : 1)}</td>
@@ -409,13 +412,29 @@ async function openTrade(id, tf) {
   if (TM && TM.chart) TM.chart.destroy();
   const list = JLIST.length ? JLIST : ALL, pos = list.findIndex(x => x.id === id);
   box.innerHTML = `<div class="tm-box"><div class="tm-head"><b><span class="tag ${t.side}">${t.side === "long" ? "LONG" : "SHORT"}</span> ${esc(t.sym)}</b>
-    <div class="seg" id="tm-tf"></div><span class="grow"></span>
+    <div class="seg" id="tm-tf"></div><div class="tm-actions">
+    <button data-act="volume" aria-pressed="true">Объём</button><button data-act="orders" aria-pressed="true">Вход / выход</button>
+    <button data-act="out" title="Отдалить">−</button><button data-act="in" title="Приблизить">+</button><button data-act="reset" title="Исходный масштаб">⟲</button>
+    </div><span class="grow"></span>
     <button class="nav-btn" id="tm-prev" ${pos > 0 ? "" : "disabled"} aria-label="Предыдущая сделка">‹</button><span class="muted">${pos + 1} из ${list.length}</span>
     <button class="nav-btn" id="tm-next" ${pos >= 0 && pos < list.length - 1 ? "" : "disabled"} aria-label="Следующая сделка">›</button>
+    <button class="nav-btn" id="tm-wide" title="Показать или скрыть детали" aria-label="Детали сделки" aria-pressed="true">◫</button>
     <button class="nav-btn" id="tm-close" aria-label="Закрыть">✕</button></div>
-    <div class="tm-body"><div class="tm-chart" id="tm-chart"><div class="empty">Загружаю свечи…</div></div><aside class="tm-side">${tradePanel(t)}</aside></div>
-    <div class="tm-hint muted">Колесо — масштаб, перетаскивание — сдвиг, двойной клик — исходный вид. ← → — соседние сделки, Esc — закрыть.</div></div>`;
+    <div class="tm-body"><div class="tm-stage"><div id="tm-tools" role="toolbar" aria-label="Рисование"></div><div class="tm-chart" id="tm-chart"><div class="empty">Загружаю свечи…</div></div></div><aside class="tm-side">${tradePanel(t)}</aside></div>
+    <div class="tm-hint muted">Рисование — две точки или протяжка · Колесо — масштаб · Двойной щелчок — сброс вида · Ctrl+Z — отменить · ← → — сделки · Esc — отменить инструмент или закрыть</div></div>`;
   TM = { id, tf: null, chart: null };
+  box.classList.remove("wide");
+  $("#tm-wide").onclick = e => e.currentTarget.setAttribute("aria-pressed", String(!box.classList.toggle("wide")));
+  for (const input of box.querySelectorAll("[data-memo]")) {
+    const key = "memo_" + id + "_" + input.dataset.memo;
+    input.value = store.get(key, "");
+    input.oninput = () => store.set(key, input.value);
+  }
+  for(const btn of box.querySelectorAll("[data-act]")) btn.onclick = () => {
+    if(!TM.chart) return;
+    TM.chart.action(btn.dataset.act);
+    if(btn.hasAttribute("aria-pressed")) btn.setAttribute("aria-pressed",String(btn.getAttribute("aria-pressed") !== "true"));
+  };
   $("#tm-close").onclick = closeTrade;
   $("#tm-prev").onclick = () => pos > 0 && openTrade(list[pos - 1].id);
   $("#tm-next").onclick = () => pos < list.length - 1 && openTrade(list[pos + 1].id);
@@ -425,17 +444,22 @@ async function openTrade(id, tf) {
     sel.classList.toggle("on", !!sel.value); await dbSave("tags"); });
   const cd = await loadCandles(id);
   if (!TM || TM.id !== id) return;
-  if (!cd || !Object.keys(cd).length) { $("#tm-chart").innerHTML = `<div class="empty">Свечей для этой сделки ещё нет. Они загружаются при обновлении журнала примерно через 30 минут после закрытия сделки.</div>`; return; }
+  if (!cd || !Object.keys(cd).length) { $("#tm-chart").innerHTML = `<div class="empty">Свечей для этой сделки ещё нет. Попробуйте открыть график после следующей синхронизации.</div>`; return; }
   const show = k => { TM.tf = k; if (TM.chart) TM.chart.destroy();
     $("#tm-tf").innerHTML = Object.keys(cd).map(Number).sort((a, b) => a - b).map(x => `<button data-tf="${x}" class="${x === k ? "on" : ""}">${TF_NAME[x] || x + "m"}</button>`).join("");
     $("#tm-tf").onclick = e => { const b = e.target.closest("button"); if (b) { store.set("tm_tf", null); show(+b.dataset.tf); } };
+    for(const btn of box.querySelectorAll("[data-act][aria-pressed]")) btn.setAttribute("aria-pressed","true");
     TM.chart = new TradeChart($("#tm-chart"), { bars: cd[k], tf: k, trade: t }); };
   show(tf && cd[tf] ? tf : pickTf(t, cd));
 }
 function closeTrade() { if (TM && TM.chart) TM.chart.destroy(); TM = null; const b = $("#tmodal"); if (b) b.remove(); document.body.classList.remove("noscroll"); if (TAB === "journal") render(); }
 document.addEventListener("keydown", e => {
   if (!TM || (e.target.closest && e.target.closest("input,textarea,select"))) return;
-  if (e.key === "Escape") closeTrade();
+  if (e.key === "Escape" && TM.chart && TM.chart.tool !== "pan") TM.chart.action("pan");
+  else if ((e.ctrlKey || e.metaKey) && ["KeyZ","KeyY"].includes(e.code)) {
+    e.preventDefault(); TM.chart?.action(e.shiftKey || e.code === "KeyY" ? "redo" : "undo");
+  }
+  else if (e.key === "Escape") closeTrade();
   else if (e.key === "ArrowLeft") $("#tm-prev")?.click();
   else if (e.key === "ArrowRight") $("#tm-next")?.click();
 });
@@ -449,7 +473,7 @@ TABS.journal = () => {
   JLIST = ts;
   const per = 50, pages = Math.max(1, Math.ceil(ts.length / per)); JF.page = Math.min(JF.page, pages - 1);
   const rows = ts.slice(JF.page * per, (JF.page + 1) * per).map(t => {
-    const main = `<tr data-id="${t.id}" style="cursor:pointer"><td>${fDT(t.close)}</td><td><button class="chart-btn" data-chart="${t.id}" title="Открыть график сделки" aria-label="График ${esc(t.sym)}">${CANDLE_ICON}</button><b>${esc(t.sym.replace("USDT", ""))}</b></td><td class="su">${setupSelect(t)}</td>
+    const main = `<tr data-id="${t.id}" style="cursor:pointer"><td><button class="chart-btn" data-detail aria-label="Подробности сделки" aria-expanded="${JF.open===t.id}">${JF.open===t.id?"▾":"▸"}</button>${fDT(t.close)}</td><td><button class="chart-btn" data-chart="${t.id}" title="Открыть график сделки" aria-label="График ${esc(t.sym)}">${CANDLE_ICON}</button><b>${esc(t.sym.replace("USDT", ""))}</b></td><td class="su">${setupSelect(t)}</td>
       <td><span class="tag ${t.side}">${t.side === "long" ? "Лонг" : "Шорт"}</span></td><td class="n">${price(t.entry)}</td><td class="n">${price(t.exit)}</td>
       <td class="n">${num(t.value, 0)}</td><td class="n">${dur(t.dur)}</td><td class="n ${cls(t.move)}">${t.move == null ? "—" : num(t.move) + "%"}</td>
       <td class="n ${cls(t.pnl)}"><b>${money(t.pnl)}</b></td><td class="n ${cls(t.retPct)}">${pct(t.retPct, 2)}</td></tr>`;
@@ -489,7 +513,7 @@ TABS.journal_after = () => {
     };
   });
   document.querySelectorAll("[data-chart]").forEach(b => b.onclick = e => { e.stopPropagation(); openTrade(b.dataset.chart); });
-  document.querySelectorAll("tr[data-id]").forEach(r => r.onclick = e => { if (e.target.closest("select")) return; JF.open = JF.open === r.dataset.id ? null : r.dataset.id; render(); });
+  document.querySelectorAll("tr[data-id]").forEach(r => r.onclick = e => { if (e.target.closest("select")) return; if (!e.target.closest("[data-detail]")) return openTrade(r.dataset.id); JF.open = JF.open === r.dataset.id ? null : r.dataset.id; render(); });
   $("#pp").onclick = () => { JF.page--; render(); }; $("#pn").onclick = () => { JF.page++; render(); };
 };
 
